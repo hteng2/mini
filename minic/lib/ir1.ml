@@ -1,17 +1,17 @@
 (* IR-1 - SSA form *)
 
 type rt =
-  | RtBase of int
-  | RtList of resolved_type
+  | RtBase of int * resolved_type list
   | RtFn of resolved_type * resolved_type
   | RtTup of resolved_type list
   | RtUnit
 
 and resolved_type = rt Loc.spanned
 
+type typevars = int list
 type param = PrmUnit | PrmLeaf of int * resolved_type | PrmTuple of param list
 type pattern = PtrnUnit | PtrnLeaf of int | PtrnTuple of pattern list
-type typedef = int * resolved_type
+type typedef = int * typevars * resolved_type
 
 type e =
   (* atoms *)
@@ -49,7 +49,7 @@ type e =
   | Tuple of expr list
   (* function *)
   (* type vars, param, closure, return type, self, symcnt, body*)
-  | FnVal of int list * param * int list * resolved_type * int * int * expr
+  | FnVal of typevars * param * int list * resolved_type * int * int * expr
   | FnCall of expr * expr
   (* decs *)
   | Bind of pattern * expr

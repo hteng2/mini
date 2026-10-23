@@ -24,6 +24,52 @@ let rec search_scopes scopes name =
       | Some n -> Some n
       | None -> search_scopes rest name)
 
+let resolve_typevars (tvs : string list) (ctx : resolve_ctx) =
+  List.map
+    (fun tv ->
+      let id = !(ctx.nexttypeid) in
+      Hashtbl.add ctx.currtypes tv id;
+      incr ctx.nexttypeid;
+      id)
+    tvs
+
+let rec resolve_type (t : Ast.parsed_type) (ctx : resolve_ctx) :
+    Ir1.resolved_type =
+  let helper name =
+    match search_scopes (ctx.currtypes :: ctx.exttypes) name with
+    | Some n -> n
+    | None ->
+        raise (NameError { v = "type name not found " ^ name; span = t.span })
+  in
+  let v' =
+    match t.v with
+    | Ast.PtBase (name, params) ->
+        Ir1.RtBase (helper name, List.map (fun t -> resolve_type t ctx) params)
+    | Ast.PtFn (t1, t2) -> Ir1.RtFn (resolve_type t1 ctx, resolve_type t2 ctx)
+    | Ast.PtTup ts -> Ir1.RtTup (List.map (fun t -> resolve_type t ctx) ts)
+    | Ast.PtUnit -> Ir1.RtUnit
+  in
+  { v = v'; span = t.span }
+
+let rec resolve_typedef name tvs t ctx =
+  let tvs' = resolve_typevars tvs ctx in
+  let t' = resolve_type t ctx in
+  let id = !(ctx.nexttypeid) in
+  Hashtbl.add ctx.currtypes name id;
+  incr ctx.nexttypeid;
+  (id, tvs', t')
+
+let mk_inner_ctx ctx =
+  {
+    currtypes = Hashtbl.create 0;
+    exttypes = ctx.currtypes :: ctx.exttypes;
+    nexttypeid = ctx.nexttypeid;
+    captures = Hashtbl.create 0;
+    currsymbols = Hashtbl.create 0;
+    extsymbols = ctx.currsymbols :: ctx.extsymbols;
+    nextsymid = ctx.nextsymid;
+  }
+
 (* apply type induction rules and convert to ops *)
 let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
   match v with
@@ -136,17 +182,7 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       let es' = infer_list es [] in
       { v = Ir1.Tuple (List.rev es'); span }
   | Ast.FnVal (tvs, p, t, body) ->
-      let ctx' =
-        {
-          currtypes = Hashtbl.create 0;
-          exttypes = ctx.currtypes :: ctx.exttypes;
-          nexttypeid = ctx.nexttypeid;
-          captures = Hashtbl.create 0;
-          currsymbols = Hashtbl.create 0;
-          extsymbols = ctx.currsymbols :: ctx.extsymbols;
-          nextsymid = ctx.nextsymid;
-        }
-      in
+      let ctx' = mk_inner_ctx ctx in
       let tvs' =
         List.map
           (fun tv ->
@@ -185,26 +221,8 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       Hashtbl.add ctx.currsymbols name id;
       incr ctx.nextsymid;
 
-      let ctx' =
-        {
-          currtypes = Hashtbl.create 0;
-          exttypes = ctx.currtypes :: ctx.exttypes;
-          nexttypeid = ctx.nexttypeid;
-          captures = Hashtbl.create 0;
-          currsymbols = Hashtbl.create 0;
-          extsymbols = ctx.currsymbols :: ctx.extsymbols;
-          nextsymid = ctx.nextsymid;
-        }
-      in
-      let tvs' =
-        List.map
-          (fun tv ->
-            let id = !(ctx.nexttypeid) in
-            Hashtbl.add ctx'.currtypes tv id;
-            incr ctx.nexttypeid;
-            id)
-          tvs
-      in
+      let ctx' = mk_inner_ctx ctx in
+      let tvs' = resolve_typevars tvs ctx' in
       let self = !(ctx.nextsymid) in
       Hashtbl.add ctx'.currsymbols name self;
       incr ctx.nextsymid;
@@ -227,17 +245,7 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       { v = Ir1.Bind (Ir1.PtrnLeaf id, fnval); span }
   | Ast.If (expr, body, body2) ->
       let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
-      let ctx' =
-        {
-          currtypes = Hashtbl.create 0;
-          exttypes = ctx.currtypes :: ctx.exttypes;
-          nexttypeid = ctx.nexttypeid;
-          captures = Hashtbl.create 0;
-          currsymbols = Hashtbl.create 0;
-          extsymbols = ctx.currsymbols :: ctx.extsymbols;
-          nextsymid = ctx.nextsymid;
-        }
-      in
+      let ctx' = mk_inner_ctx ctx in
       let ({ v = e1' } as body' : Ir1.expr) = resolve_expr body ctx' in
       Hashtbl.iter
         (fun name n ->
@@ -245,17 +253,7 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
           | None -> Hashtbl.add ctx.captures name n
           | Some _ -> ())
         ctx'.captures;
-      let ctx' =
-        {
-          currtypes = Hashtbl.create 0;
-          exttypes = ctx.currtypes :: ctx.exttypes;
-          nexttypeid = ctx.nexttypeid;
-          captures = Hashtbl.create 0;
-          currsymbols = Hashtbl.create 0;
-          extsymbols = ctx.currsymbols :: ctx.extsymbols;
-          nextsymid = ctx.nextsymid;
-        }
-      in
+      let ctx' = mk_inner_ctx ctx in
       let ({ v = e2' } as body2' : Ir1.expr) = resolve_expr body2 ctx' in
       Hashtbl.iter
         (fun name n ->
@@ -265,17 +263,7 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
         ctx'.captures;
       { v = Ir1.If (expr', body', body2'); span }
   | Ast.Block (head, tail) ->
-      let ctx' =
-        {
-          currtypes = Hashtbl.create 0;
-          exttypes = ctx.currtypes :: ctx.exttypes;
-          nexttypeid = ctx.nexttypeid;
-          captures = Hashtbl.create 0;
-          currsymbols = Hashtbl.create 0;
-          extsymbols = ctx.currsymbols :: ctx.extsymbols;
-          nextsymid = ctx.nextsymid;
-        }
-      in
+      let ctx' = mk_inner_ctx ctx in
       let head, tail = resolve_seq head tail ctx' in
       Hashtbl.iter
         (fun name n ->
@@ -290,7 +278,8 @@ and resolve_seq head tail ctx =
     head |> Queue.to_seq
     |> Seq.map (fun stmt ->
         match stmt with
-        | Ast.Typedef (name, t) -> Ir1.Typedef (resolve_typedef name t ctx)
+        | Ast.Typedef (name, tvs, t) ->
+            Ir1.Typedef (resolve_typedef name tvs t ctx)
         | Ast.Expr expr -> Ir1.Expr (resolve_expr expr ctx))
     |> Array.of_seq
   in
@@ -309,23 +298,6 @@ and resolve_param (p : Ast.param) (ctx : resolve_ctx) : Ir1.param =
       let ps' = List.map (fun p -> resolve_param p ctx) ps in
       Ir1.PrmTuple ps'
 
-and resolve_type (t : Ast.parsed_type) (ctx : resolve_ctx) : Ir1.resolved_type =
-  let v' =
-    match t.v with
-    | Ast.PtBase name ->
-        Ir1.RtBase
-          (match search_scopes (ctx.currtypes :: ctx.exttypes) name with
-          | Some n -> n
-          | None ->
-              raise
-                (NameError { v = "type name not found" ^ name; span = t.span }))
-    | Ast.PtList t' -> Ir1.RtList (resolve_type t' ctx)
-    | Ast.PtFn (t1, t2) -> Ir1.RtFn (resolve_type t1 ctx, resolve_type t2 ctx)
-    | Ast.PtTup ts -> Ir1.RtTup (List.map (fun t -> resolve_type t ctx) ts)
-    | Ast.PtUnit -> Ir1.RtUnit
-  in
-  { v = v'; span = t.span }
-
 and resolve_pattern (p : Ast.pattern) symbols id : Ir1.pattern =
   match p with
   | Ast.PtrnUnit -> Ir1.PtrnUnit
@@ -337,13 +309,6 @@ and resolve_pattern (p : Ast.pattern) symbols id : Ir1.pattern =
   | Ast.PtrnTuple ps ->
       let ps' = List.map (fun p -> resolve_pattern p symbols id) ps in
       Ir1.PtrnTuple ps'
-
-and resolve_typedef name t ctx =
-  let t' = resolve_type t ctx in
-  let id = !(ctx.nexttypeid) in
-  Hashtbl.add ctx.currtypes name id;
-  incr ctx.nexttypeid;
-  (id, t')
 
 (* apply type induction rules and convert to ops *)
 let rec simplify_expr ({ v; span } as expr : Ir1.expr) symmapping id : Ir1.expr

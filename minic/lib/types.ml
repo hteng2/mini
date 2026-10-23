@@ -23,7 +23,7 @@ let rec t_to_str (t : t) : string =
   | Bool -> "bool"
   | Char -> "char"
   | Unit -> "void"
-  | List t' -> t_to_str t' ^ "[]"
+  | List t -> Printf.sprintf "list <%s>" (t_to_str t)
   | Fn (t1, t2) -> Printf.sprintf "%s -> %s" (t_to_str t1) (t_to_str t2)
   | Tuple ts ->
       Printf.sprintf "(%s)" (String.concat ", " (List.map t_to_str ts))
@@ -37,7 +37,26 @@ let rec walk t assignments : t =
       | Some t' -> walk t' assignments)
   | _ -> t
 
-let unify t0 t1 assignments span =
+let rec apply t assignments =
+  match t with
+  | Any -> t
+  | All n -> walk t assignments
+  | Some n -> walk t assignments
+  | Int | Float | Bool | Char | Unit -> t
+  | List t' -> List (apply t' assignments)
+  | Fn (t1, t2) -> Fn (apply t1 assignments, apply t2 assignments)
+  | Tuple ts -> Tuple (List.map (fun t -> apply t assignments) ts)
+
+let unify t_def t_call assignments span =
+  let unify_err t0 t1 span =
+    TypeError
+      {
+        v =
+          Printf.sprintf "failed to unify %s with %s" (t_to_str t0)
+            (t_to_str t1);
+        span;
+      }
+  in
   let rec occurs n t =
     match walk t assignments with
     | All n' -> n == n'
@@ -59,50 +78,21 @@ let unify t0 t1 assignments span =
            })
     else Hashtbl.replace assignments n t'
   in
-  let rec helper t0 t1 =
-    let t0', t1' = (walk t0 assignments, walk t1 assignments) in
-    match (t0', t1') with
-    | Any, _ -> t1'
-    | _, Any -> t0'
-    | All n0, All n1 when n0 = n1 -> t0'
+  let rec helper t_def t_call =
+    let td', tc' = (walk t_def assignments, walk t_call assignments) in
+    match (td', tc') with
+    | Any, _ -> tc'
+    | _, Any -> td'
     | All n0, _ ->
-        assign n0 t1';
-        t1'
-    | _, All n1 ->
-        assign n1 t0';
-        t0'
+        assign n0 tc';
+        tc'
     | Some n0, Some n1 ->
-        if n0 = n1 then t0'
-        else
-          raise
-            (TypeError
-               {
-                 v =
-                   Printf.sprintf "failed to unify %s with %s" (t_to_str t0)
-                     (t_to_str t1);
-                 span;
-               })
-    | Int, Int | Float, Float | Bool, Bool | Char, Char | Unit, Unit -> t0
-    | List inner0, List inner1 -> List (helper inner0 inner1)
+        if n0 = n1 then td' else raise (unify_err t_def t_call span)
+    | Int, Int | Float, Float | Bool, Bool | Char, Char | Unit, Unit -> t_def
+    | List t0, List t1 -> List (helper t0 t1)
     | Fn (from0, to0), Fn (from1, to1) -> Fn (helper from0 from1, helper to0 to1)
     | Tuple ts0, Tuple ts1 ->
         Tuple (List.map2 (fun t0 t1 -> helper t0 t1) ts0 ts1)
-    | _ ->
-        raise
-          (TypeError
-             {
-               v =
-                 Printf.sprintf "failed to unify %s with %s" (t_to_str t0)
-                   (t_to_str t1);
-               span;
-             })
+    | _ -> raise (unify_err t_def t_call span)
   in
-  helper t0 t1
-
-let rec specialize t =
-  match t with
-  | All n -> Some n
-  | List t -> List (specialize t)
-  | Fn (f, t) -> Fn (specialize f, specialize t)
-  | Tuple ts -> Tuple (List.map specialize ts)
-  | t -> t
+  helper t_def t_call

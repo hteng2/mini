@@ -6,7 +6,7 @@ This is the repository for the Mini language, containing the compiler/interprete
 
 Mini is a small functional language dedicated to clarity, correctness, and performance, featuring a simple, unambiguous grammar, robust type system, and a growing code optimization process.
 
-The Mini compiler (minic) outputs its own bytecode runnable via the Mini runtime, but also serves as an interpreter.
+The Mini compiler (minic) outputs a statically linked bytecode runnable via the Mini runtime (minir), but also serves as an interpreter.
 
 ## Building
 

@@ -2,6 +2,12 @@ open Minic_lib
 
 type builtinType = { name : string; t : Types.t }
 
+let get_id =
+  let c = ref 0 in
+  fun () ->
+    decr c;
+    !c
+
 let ts : builtinType list =
   [
     { name = "int"; t = Types.Int };
@@ -9,6 +15,8 @@ let ts : builtinType list =
     { name = "bool"; t = Types.Bool };
     { name = "char"; t = Types.Char };
     { name = "unit"; t = Types.Unit };
+    { name = "list"; t = Types.List (Types.All (get_id ())) };
+    { name = "string"; t = Types.List Types.Char };
   ]
 
 type builtinFn = {
@@ -154,9 +162,10 @@ let fns : builtinFn list =
     {
       name = "list";
       fnType =
-        Types.Fn
-          ( Types.Tuple [ Types.Fn (Types.Int, Types.All (-1)); Types.Int ],
-            Types.List (Types.All (-1)) );
+        (let i = get_id () in
+         Types.Fn
+           ( Types.Tuple [ Types.Fn (Types.Int, Types.All i); Types.Int ],
+             Types.List (Types.All i) ));
       pure = false;
       def =
         (fun h v ->
@@ -179,9 +188,10 @@ let fns : builtinFn list =
     {
       name = "seq";
       fnType =
-        Types.Fn
-          ( Types.Tuple [ Types.Fn (Types.Int, Types.All (-2)); Types.Int ],
-            Types.List (Types.All (-2)) );
+        (let i = get_id () in
+         Types.Fn
+           ( Types.Tuple [ Types.Fn (Types.Int, Types.All i); Types.Int ],
+             Types.List (Types.All i) ));
       pure = false;
       def =
         (fun h v ->

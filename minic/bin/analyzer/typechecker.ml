@@ -7,11 +7,27 @@ open Minic_lib
 let force_type t1 t2 e = if t1 = t2 then () else raise (Types.TypeError e)
 
 (* convert param parsed types to actual types *)
-let rec translate_type (t : Ir1.resolved_type) tds =
+let rec translate_type (t : Ir1.resolved_type)
+    (tds : (int, int list * Types.t) Hashtbl.t) =
   match t.v with
   | Ir1.RtUnit -> Types.Unit
-  | Ir1.RtBase s -> Hashtbl.find tds s
-  | Ir1.RtList t' -> Types.List (translate_type t' tds)
+  | Ir1.RtBase (s, ps) ->
+      let tvs, t' =
+        match Hashtbl.find_opt tds s with
+        | Some (ps, t') -> (ps, t')
+        | None -> ([], Types.All s)
+      in
+      let ps' = List.map (fun t -> translate_type t tds) ps in
+      let assignments = Hashtbl.create 0 in
+      if List.length tvs <> List.length ps' then
+        raise
+          (Types.TypeError
+             {
+               v = "failed to resolve type: type parameter count does not match";
+               span = t.span;
+             })
+      else List.iter2 (Hashtbl.add assignments) tvs ps';
+      Types.apply t' assignments
   | Ir1.RtFn (t1, t2) -> Types.Fn (translate_type t1 tds, translate_type t2 tds)
   | Ir1.RtTup ts -> (
       let ts' = List.map (fun t -> translate_type t tds) ts in
@@ -20,19 +36,23 @@ let rec translate_type (t : Ir1.resolved_type) tds =
       | 1 -> List.hd ts'
       | _ -> Types.Tuple ts')
 
-(* Types.specializes types in symbols *)
-let rec check_param prm symbols tds =
+let rec check_param prm tds =
   match prm with
   | Ir1.PrmUnit -> (Types.Unit, Ir2.PtrnUnit)
   | Ir1.PrmLeaf (i, t) ->
       let t' = translate_type t tds in
-      Hashtbl.add symbols i (Types.specialize t');
       (t', Ir2.PtrnLeaf i)
   | Ir1.PrmTuple ps ->
-      let ts, ps' =
-        ps |> List.map (fun p -> check_param p symbols tds) |> List.split
-      in
+      let ts, ps' = ps |> List.map (fun p -> check_param p tds) |> List.split in
       (Types.Tuple ts, Ir2.PtrnTuple ps')
+
+let rec add_param prm tds syms =
+  match prm with
+  | Ir1.PrmUnit -> ()
+  | Ir1.PrmLeaf (i, t) ->
+      let t' = translate_type t tds in
+      Hashtbl.add syms i t'
+  | Ir1.PrmTuple ps -> List.iter (fun p -> add_param p tds syms) ps
 
 let rec match_ptrn_type ptrn span t symbols : Ir2.pattern =
   match (ptrn, t) with
@@ -44,6 +64,10 @@ let rec match_ptrn_type ptrn span t symbols : Ir2.pattern =
       let ps' = List.map2 (fun p t -> match_ptrn_type p span t symbols) ps ts in
       Ir2.PtrnTuple ps'
   | _ -> raise (Types.TypeError { v = "could not match pattern to type"; span })
+
+let check_typedef i tvs rt (typedefs : (int, int list * Types.t) Hashtbl.t) =
+  let t = translate_type rt typedefs in
+  Hashtbl.add typedefs i (tvs, t)
 
 (* apply type induction rules and convert to ops *)
 let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
@@ -356,46 +380,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
             (List.map (fun e -> check_expr e typedefs symbols false) es)
         in
         ({ v = Ir2.Tuple es'; span }, Types.Tuple ts)
-    | Ir1.FnVal (tvs, ps, closure, rett, self, symcnt, body) ->
-        let symbols' = Hashtbl.create 0 in
-        let id = ref 1 in
-        List.iter
-          (fun name ->
-            let t = Hashtbl.find symbols name in
-            Hashtbl.add symbols' !id t;
-            incr id)
-          closure;
-
-        (* tvs *)
-        let typedefs' = Hashtbl.copy typedefs in
-        List.iter
-          (fun i ->
-            Hashtbl.add typedefs i (Types.All i);
-            Hashtbl.add typedefs' i (Types.Some i))
-          tvs;
-
-        (* outward type *)
-        let argt, p' = check_param ps symbols' typedefs in
-        let rett' = translate_type rett typedefs in
-        let fnt = Types.Fn (argt, rett') in
-
-        (* inward type *)
-        let rett_inward = Types.specialize rett' in
-        let fnt_inward = Types.specialize fnt in
-        let () = Hashtbl.add symbols' self fnt_inward in
-
-        let body', bodyt = check_expr body typedefs' symbols' false in
-        let () =
-          force_type bodyt rett_inward
-            {
-              v =
-                Printf.sprintf "fn body must return %s, got %s"
-                  (Types.t_to_str rett_inward)
-                  (Types.t_to_str bodyt);
-              span = body'.span;
-            }
-        in
-        ({ v = Ir2.FnVal (p', closure, symcnt, body'); span }, fnt)
+    | Ir1.FnVal _ as fnval -> check_fnval fnval span symbols typedefs
     | Ir1.FnCall (fn, arg) -> (
         let fn', fnt = check_expr fn typedefs symbols false in
         let arg', argt = check_expr arg typedefs symbols false in
@@ -442,15 +427,55 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
   in
   if chainhead then ({ v = Ir2.Do ir'; span = ir'.span }, t) else (ir', t)
 
-and check_exprs (head, tail) typedefs symbols =
+and check_fnval f span symbols typedefs =
+  match f with
+  | Ir1.FnVal (typevars, param, closure, rett, self, symcnt, body) ->
+      let symbols' = Hashtbl.create 0 in
+      let id = ref 1 in
+      List.iter
+        (fun name ->
+          let t = Hashtbl.find symbols name in
+          Hashtbl.add symbols' !id t;
+          incr id)
+        closure;
+
+      (* tvs *)
+      let typedefs' = Hashtbl.copy typedefs in
+      List.iter (fun i -> Hashtbl.add typedefs' i ([], Types.Some i)) typevars;
+
+      (* outward type *)
+      let argt, p' = check_param param typedefs in
+      let rett' = translate_type rett typedefs in
+      let fnt = Types.Fn (argt, rett') in
+
+      (* inward type *)
+      let rett_inward = translate_type rett typedefs' in
+      let () = Hashtbl.add symbols' self fnt in
+      let () = add_param param typedefs' symbols' in
+
+      let body', bodyt = check_expr body typedefs' symbols' false in
+      let () =
+        force_type bodyt rett_inward
+          {
+            v =
+              Printf.sprintf "fn body must return %s, got %s"
+                (Types.t_to_str rett_inward)
+                (Types.t_to_str bodyt);
+            span = body'.span;
+          }
+      in
+      ({ v = Ir2.FnVal (p', closure, symcnt, body'); span }, fnt)
+  | _ -> assert false
+
+and check_exprs (head, tail) (typedefs : (int, int list * Types.t) Hashtbl.t)
+    symbols =
   let head' =
     head
     |> Array.fold_left
          (fun acc stmt ->
            match stmt with
-           | Ir1.Typedef (i, rt) ->
-               let t = translate_type rt typedefs in
-               Hashtbl.add typedefs i t;
+           | Ir1.Typedef (i, tvs, rt) ->
+               check_typedef i tvs rt typedefs;
                None :: acc
            | Ir1.Expr expr ->
                let expr', _ = check_expr expr typedefs symbols true in
@@ -465,7 +490,7 @@ and check_exprs (head, tail) typedefs symbols =
 let run ((head, tail), sc) =
   let typedefs = Hashtbl.create 0 in
   List.iteri
-    (fun i (t : Builtins.builtinType) -> Hashtbl.add typedefs i t.t)
+    (fun i (t : Builtins.builtinType) -> Hashtbl.add typedefs i ([], t.t))
     Builtins.ts;
   let symbols = Hashtbl.create 0 in
   List.iteri

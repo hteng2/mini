@@ -184,7 +184,8 @@ and print_expr (expr : Ast.expr) lvl : unit =
       print_ast head (lvl + 1);
       print_expr tail (lvl + 1)
 
-and print_typedef (name, t) lvl =
+and print_typedef (name, tvs, t) lvl =
+  Printf.printf "[%s] " (String.concat " " tvs);
   print_string (String.make (2 * lvl) ' ');
   print_endline (name ^ pt2s t)
 
@@ -211,14 +212,11 @@ and ptrn2s (ptrn : Ast.pattern) =
 and pt2s t : string =
   match t.v with
   | Ast.PtUnit -> "()"
-  | Ast.PtBase s -> s
-  | Ast.PtList t' -> Printf.sprintf "%s[]" (pt2s t')
+  | Ast.PtBase (s, ps) ->
+      Printf.sprintf "%s <%s>" s (ps |> List.map pt2s |> String.concat ", ")
   | Ast.PtFn (t1, t2) -> Printf.sprintf "%s -> %s" (pt2s t1) (pt2s t2)
   | Ast.PtTup ts ->
-      ts
-      |> List.map (fun t -> pt2s t)
-      |> List.fold_left (fun acc s -> acc ^ s ^ ",") ""
-      |> Printf.sprintf "(%s)"
+      ts |> List.map pt2s |> String.concat ", " |> Printf.sprintf "(%s)"
 
 let rec print_ir (ds : Ir2.expr Array.t) lvl =
   Array.iter (fun expr -> print_e expr lvl) ds
@@ -524,14 +522,11 @@ and print_e1 (expr : Ir1.expr) lvl : unit =
 and rt2s (t : Ir1.resolved_type) : string =
   match t.v with
   | Ir1.RtUnit -> "()"
-  | Ir1.RtBase i -> Int.to_string i
-  | Ir1.RtList t' -> Printf.sprintf "%s[]" (rt2s t')
+  | Ir1.RtBase (i, ps) ->
+      Printf.sprintf "%d <%s>" i (ps |> List.map rt2s |> String.concat ", ")
   | Ir1.RtFn (t1, t2) -> Printf.sprintf "%s -> %s" (rt2s t1) (rt2s t2)
   | Ir1.RtTup ts ->
-      ts
-      |> List.map (fun t -> rt2s t)
-      |> List.fold_left (fun acc s -> acc ^ s ^ ",") ""
-      |> Printf.sprintf "(%s)"
+      ts |> List.map rt2s |> String.concat ", " |> Printf.sprintf "(%s)"
 
 and param2s1 (p : Ir1.param) =
   match p with
@@ -553,7 +548,8 @@ and ptrn2s1 (p : Ir1.pattern) =
       |> List.fold_left (fun acc s -> acc ^ s ^ ",") ""
       |> Printf.sprintf "(%s)"
 
-and print_typedef (name, t) lvl =
+and print_typedef (name, tvs, t) lvl =
+  Printf.printf "[%s] " (tvs |> List.map Int.to_string |> String.concat " ");
   print_string (String.make (2 * lvl) ' ');
   Printf.printf "typedef %d %s\n" name (rt2s t)
 

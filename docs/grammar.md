@@ -6,7 +6,11 @@ File -> Imports Program
 
 Imports -> EMPTY | `Import` `Str` `Semicolon` Imports
 
-Program -> EMPTY | Expr Program
+Program -> Expr | Expr `Semicolon` Program | Typedef `Semicolon` Program
+
+## Typedef
+
+Typedef -> `Type` Name Typevars Type
 
 ## Expr (in order of priority)
 
@@ -69,18 +73,16 @@ Mult(G) -> EMPTY | G | G `Comma` Mult(G)
 
 Pattern(G) -> `Lparen` Pattern(G) `Rparen` | `Lparen` `Rparen` | G | `Lparen` Mult(Pattern(G)) `Rparen`
 
-## Type
+## Types
 
-Type -> `Name` | Type `Lbrack` `Rbrack` | Type `To` Type | Pattern(Type)
+Type -> `Name` | Type `Lbrack` `Rbrack` | Type `To` Type | Pattern(Type) | Type `Name`
 
-## Typevars
+Typevar -> `Name`
 
 Typevars -> EMPTY | `Lbrack` Mult(`Typevar`) `Rbrack`
 
-## Param
+## Parameters
 
 Param -> `Lparen` Pattern(`Name` Type) `Rparen`
-
-## Params
 
 Params -> EMPTY | Param Params

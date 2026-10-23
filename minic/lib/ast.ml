@@ -1,6 +1,5 @@
 type pt =
-  | PtBase of string
-  | PtList of parsed_type
+  | PtBase of string * parsed_type list
   | PtFn of parsed_type * parsed_type
   | PtTup of parsed_type list
   | PtUnit
@@ -10,8 +9,9 @@ and parsed_type = pt Loc.spanned
 type prm = PrmUnit | PrmLeaf of string * parsed_type | PrmTuple of param list
 and param = prm Loc.spanned
 
+type typevars = string list
 type pattern = PtrnUnit | PtrnLeaf of string | PtrnTuple of pattern list
-type typedef = string * parsed_type
+type typedef = string * typevars * parsed_type
 
 type e =
   (* atoms *)
@@ -49,7 +49,7 @@ type e =
   (* tuples *)
   | Tuple of expr list
   (* function *)
-  | FnVal of string list * param * parsed_type * expr
+  | FnVal of typevars * param * parsed_type * expr
   | FnCall of expr * expr
   (* decs *)
   | Bind of pattern * expr
