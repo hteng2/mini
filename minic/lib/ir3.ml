@@ -58,7 +58,7 @@ type ir3 =
   | FnCall
   | FnTailCall
   (* decs *)
-  | Bind of int
+  | Let of int
   (* skip if true *)
   | If
   | Jmp of int

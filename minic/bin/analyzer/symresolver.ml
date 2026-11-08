@@ -45,6 +45,7 @@ let rec resolve_type (t : Ast.parsed_type) (ctx : resolve_ctx) :
     match t.v with
     | Ast.PtBase (name, params) ->
         Ir1.RtBase (helper name, List.map (fun t -> resolve_type t ctx) params)
+    | Ast.PtList t -> Ir1.RtList (resolve_type t ctx)
     | Ast.PtFn (t1, t2) -> Ir1.RtFn (resolve_type t1 ctx, resolve_type t2 ctx)
     | Ast.PtTup ts -> Ir1.RtTup (List.map (fun t -> resolve_type t ctx) ts)
     | Ast.PtUnit -> Ir1.RtUnit
@@ -212,10 +213,10 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       let fn' = resolve_expr fn ctx in
       let arg' = resolve_expr arg ctx in
       { v = Ir1.FnCall (fn', arg'); span }
-  | Ast.Bind (ptrn, expr) ->
+  | Ast.Let (ptrn, expr) ->
       let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
       let ptrn' = resolve_pattern ptrn ctx.currsymbols ctx.nextsymid in
-      { v = Ir1.Bind (ptrn', expr'); span }
+      { v = Ir1.Let (ptrn', expr'); span }
   | Ast.Fun (name, tvs, p, t, body) ->
       let id = !(ctx.nextsymid) in
       Hashtbl.add ctx.currsymbols name id;
@@ -242,7 +243,7 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       let (fnval : Ir1.expr) =
         { v = Ir1.FnVal (tvs', p', captures'', t', self, 0, body'); span }
       in
-      { v = Ir1.Bind (Ir1.PtrnLeaf id, fnval); span }
+      { v = Ir1.Let (Ir1.PtrnLeaf id, fnval); span }
   | Ast.If (expr, body, body2) ->
       let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
       let ctx' = mk_inner_ctx ctx in
@@ -429,10 +430,10 @@ let rec simplify_expr ({ v; span } as expr : Ir1.expr) symmapping id : Ir1.expr
       let fn' = simplify_expr fn symmapping id in
       let arg' = simplify_expr arg symmapping id in
       { v = Ir1.FnCall (fn', arg'); span }
-  | Ir1.Bind (ptrn, expr) ->
+  | Ir1.Let (ptrn, expr) ->
       let ({ v = e' } as expr' : Ir1.expr) = simplify_expr expr symmapping id in
       let ptrn' = simplify_pattern ptrn symmapping id in
-      { v = Ir1.Bind (ptrn', expr'); span }
+      { v = Ir1.Let (ptrn', expr'); span }
   | Ir1.If (expr, body, body2) ->
       let ({ v = e' } as expr' : Ir1.expr) = simplify_expr expr symmapping id in
       let ({ v = e1' } as body' : Ir1.expr) =

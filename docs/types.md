@@ -64,7 +64,7 @@ At: list T, int -> T
 
 FnCall: fn (T1, T2) -> T1 -> T2
 
-Bind: T -> unit
+Let: T -> unit
 
 If: bool, T, T -> T
 

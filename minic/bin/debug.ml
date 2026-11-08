@@ -25,6 +25,7 @@ let t2s t =
   | Token.Rbrace -> "Rbrace\t"
   | Token.Comma -> "Comma\t"
   | Token.Semicolon -> "Semicolon\t"
+  | Token.Colon -> "Colon\t"
   | Token.To -> "To\t"
   | Token.Eq -> "Eq\t"
   | Token.Neq -> "Neq\t"
@@ -41,7 +42,7 @@ let t2s t =
   | Token.Or -> "Or\t"
   | Token.Not -> "Not\t"
   | Token.Xor -> "Xor\t"
-  | Token.Bind -> "let\t"
+  | Token.Let -> "Let\t"
   | Token.If -> "If\t"
   | Token.Else -> "Else\t"
   | Token.Fn -> "Fn\t"
@@ -167,7 +168,7 @@ and print_expr (expr : Ast.expr) lvl : unit =
       Printf.printf "fncall\n";
       print_expr e1 (lvl + 1);
       print_expr e2 (lvl + 1)
-  | Ast.Bind (p, e) ->
+  | Ast.Let (p, e) ->
       Printf.printf "let : name = %s\n" (ptrn2s p);
       print_expr e (lvl + 1)
   | Ast.Fun (n, tvs, p, t, body) ->
@@ -214,6 +215,7 @@ and pt2s t : string =
   | Ast.PtUnit -> "()"
   | Ast.PtBase (s, ps) ->
       Printf.sprintf "%s <%s>" s (ps |> List.map pt2s |> String.concat ", ")
+  | Ast.PtList t -> Printf.sprintf "%s[]" (pt2s t)
   | Ast.PtFn (t1, t2) -> Printf.sprintf "%s -> %s" (pt2s t1) (pt2s t2)
   | Ast.PtTup ts ->
       ts |> List.map pt2s |> String.concat ", " |> Printf.sprintf "(%s)"
@@ -369,8 +371,8 @@ and print_e (expr : Ir2.expr) lvl : unit =
       Printf.printf "fntailcall\n";
       print_e fn (lvl + 1);
       print_e arg (lvl + 1)
-  | Ir2.Bind (p, e) ->
-      Printf.printf "bind %s\n" (ptrn2s p);
+  | Ir2.Let (p, e) ->
+      Printf.printf "let %s\n" (ptrn2s p);
       print_e e (lvl + 1)
   | Ir2.If (e, e1, e2) ->
       Printf.printf "if\n";
@@ -507,8 +509,8 @@ and print_e1 (expr : Ir1.expr) lvl : unit =
       Printf.printf "fncall\n";
       print_e1 fn (lvl + 1);
       print_e1 arg (lvl + 1)
-  | Ir1.Bind (p, e) ->
-      Printf.printf "bind %s\n" (ptrn2s1 p);
+  | Ir1.Let (p, e) ->
+      Printf.printf "let %s\n" (ptrn2s1 p);
       print_e1 e (lvl + 1)
   | Ir1.If (e, e1, e2) ->
       Printf.printf "if\n";
@@ -524,6 +526,7 @@ and rt2s (t : Ir1.resolved_type) : string =
   | Ir1.RtUnit -> "()"
   | Ir1.RtBase (i, ps) ->
       Printf.sprintf "%d <%s>" i (ps |> List.map rt2s |> String.concat ", ")
+  | Ir1.RtList t -> Printf.sprintf "%s[]" (rt2s t)
   | Ir1.RtFn (t1, t2) -> Printf.sprintf "%s -> %s" (rt2s t1) (rt2s t2)
   | Ir1.RtTup ts ->
       ts |> List.map rt2s |> String.concat ", " |> Printf.sprintf "(%s)"
@@ -605,7 +608,7 @@ let print_ir3 (ds : Ir3.ir3 Array.t) =
           Printf.printf "]\n"
       | Ir3.FnCall -> Printf.printf "fncall\n"
       | Ir3.FnTailCall -> Printf.printf "fntailcall\n"
-      | Ir3.Bind n -> Printf.printf "bind %d\n" n
+      | Ir3.Let n -> Printf.printf "let %d\n" n
       | Ir3.If -> Printf.printf "if\n"
       | Ir3.Jmp n -> Printf.printf "jmp %d\n" n
       | Ir3.JmpBck -> Printf.printf "jmpbck\n")

@@ -92,7 +92,9 @@ let unify t_def t_call assignments span =
     | List t0, List t1 -> List (helper t0 t1)
     | Fn (from0, to0), Fn (from1, to1) -> Fn (helper from0 from1, helper to0 to1)
     | Tuple ts0, Tuple ts1 ->
-        Tuple (List.map2 (fun t0 t1 -> helper t0 t1) ts0 ts1)
+        if List.length ts0 <> List.length ts1 then
+          raise (unify_err t_def t_call span)
+        else Tuple (List.map2 (fun t0 t1 -> helper t0 t1) ts0 ts1)
     | _ -> raise (unify_err t_def t_call span)
   in
   helper t_def t_call

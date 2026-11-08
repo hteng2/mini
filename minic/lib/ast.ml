@@ -1,5 +1,6 @@
 type pt =
   | PtBase of string * parsed_type list
+  | PtList of parsed_type
   | PtFn of parsed_type * parsed_type
   | PtTup of parsed_type list
   | PtUnit
@@ -52,7 +53,7 @@ type e =
   | FnVal of typevars * param * parsed_type * expr
   | FnCall of expr * expr
   (* decs *)
-  | Bind of pattern * expr
+  | Let of pattern * expr
   | Fun of string * string list * param * parsed_type * expr
   | If of expr * expr * expr
   | Block of stmt Queue.t * expr

@@ -1,0 +1,21 @@
+# Type aliases and parametric typedefs
+
+type real float;
+fun half (r : real) : real (r / 2.0);
+println(ftoa(half 84.0));
+
+type pair [a] (a, a);
+fun add (p : pair<int>) : int {
+    let (a, b) p;
+    a + b
+};
+println(itoa(add (66, 1)));
+
+fun local_type (x : int) : int {
+    type a int;
+    let y x;
+    y + 1
+};
+println(itoa(local_type 41));
+
+()

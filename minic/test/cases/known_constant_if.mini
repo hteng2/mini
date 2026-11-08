@@ -1,0 +1,3 @@
+# Regression: a constant-condition if used as a statement keeps its side effect.
+if (true) println("ran") else ();
+()

@@ -45,9 +45,9 @@ UnOp -> `Add` Expr | `Sub` Expr | `Not` Expr
 
 **Stmt**
 
-Bind -> `Bind` Pattern(`Name`) Expr
+Let -> `Let` Pattern(`Name`) Expr
 
-Fun -> `Fun` Name Typevars Params Type Expr
+Fun -> `Fun` Name Typevars Params `Colon` Type Expr
 
 If -> `If` `Lparen` Expr `Rparen` Expr `Else` Expr
 
@@ -59,7 +59,7 @@ At -> Expr `Lbrack` Expr `Rbrack`
 
 Tuple -> `Lparen` Mult(Expr) `Rparen`
 
-FnVal -> `Fn` Typevars Param Type Expr
+FnVal -> `Fn` Typevars Param `Colon` Type Expr
 
 FnCall -> Expr Expr
 
@@ -83,6 +83,6 @@ Typevars -> EMPTY | `Lbrack` Mult(`Typevar`) `Rbrack`
 
 ## Parameters
 
-Param -> `Lparen` Pattern(`Name` Type) `Rparen`
+Param -> `Lparen` Pattern(`Name` `Colon` Type) `Rparen`
 
 Params -> EMPTY | Param Params

@@ -1,0 +1,4 @@
+# Regression: the `T[]` type syntax from docs/grammar.md must parse.
+let f fn (a : char[]) : char[] (a);
+
+println(f "ok")

@@ -1,0 +1,19 @@
+# Postfix [] list types
+
+let id_chars fn (s : char[]) : char[] (s);
+println(id_chars "chars");
+
+let head fn (xs : int[]) : int (xs[0]);
+println(itoa(head ([7, 8, 9])));
+
+let nested fn (xss : int[][]) : int (xss[0][1]);
+println(itoa(nested ([[1, 2], [3, 4]])));
+
+type ints int[];
+let sum2 fn (xs : ints) : int (xs[0] + xs[1]);
+println(itoa(sum2 ([4, 5])));
+
+let first_char fn (s : string) : char (s[0]);
+if (first_char "abc" = 'a') println("char ok") else println("bad");
+
+()

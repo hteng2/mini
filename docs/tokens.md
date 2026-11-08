@@ -16,7 +16,7 @@ True: `true`
 
 False: `false`
 
-Bind: `bind`
+Let: `let`
 
 If: `if`
 
@@ -51,6 +51,8 @@ Rbrace: `}`
 Comma: `,`
 
 Semicolon: `;`
+
+Colon: `:`
 
 **Types**
 

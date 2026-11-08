@@ -1,0 +1,19 @@
+# Operator precedence and associativity
+
+println(itoa(2 + 3 * 4));
+println(itoa(2 * 3 + 4));
+let show fn (b : bool) : unit (if (b) println("true") else println("false"));
+
+show (2 + 3 = 5);
+println(itoa(if (1 + 1 = 2) 1 else 0));
+
+show (true | false & false);
+show (true ^ true & false);
+show (false | true ^ true);
+show (!true & true);
+show (!(true & false));
+
+println(itoa(-2 * 3));
+println(itoa(-(2 * 3)));
+
+()

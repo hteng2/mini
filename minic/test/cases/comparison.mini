@@ -1,0 +1,24 @@
+# Comparisons over int, char, bool and float
+
+let show fn (b : bool) : unit (if (b) println("true") else println("false"));
+
+show (1 < 2);
+show (2 <= 2);
+show (3 > 4);
+show (3 >= 3);
+show (1 = 1);
+show (1 != 2);
+
+show ('a' < 'b');
+show ('a' <= 'a');
+show ('z' > 'a');
+show ('z' >= 'z');
+show ('x' = 'x');
+show ('x' != 'y');
+
+show (true = true);
+
+show (1.5 < 2.0);
+show (2.0 > 1.5);
+
+()

@@ -1,0 +1,7 @@
+import "lib/extra.mini";
+
+println(lib_name);
+println(itoa(quadruple 5));
+println(itoa(double 5));
+
+()

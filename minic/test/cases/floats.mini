@@ -1,0 +1,19 @@
+# Float operations and conversions
+
+println(ftoa(0.0));
+println(ftoa(1.0));
+println(ftoa(1.25));
+println(ftoa(100.5));
+println(ftoa(1.0 / 3.0));
+
+println(itoa(ftoi(3.99)));
+println(itoa(ftoi(-3.99)));
+
+println(ftoa(itof(42)));
+
+let one 1.0;
+let two 2.0;
+if (one < two) println("lt") else println("ge");
+if (two > one) println("gt") else println("le");
+
+()

@@ -1,0 +1,7 @@
+# A deep accumulation exercises the tail-call path
+fun sum (n : int) (acc : int) : int
+    (if (n <= 0) acc else sum (n - 1) (acc + n));
+
+println(itoa(sum 100000 0));
+
+()

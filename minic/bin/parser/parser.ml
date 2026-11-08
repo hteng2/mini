@@ -9,21 +9,21 @@ let rec scan_imports (ts : Token.token Stream.t) =
           | Stream.Head ({ v = Token.Semicolon; span = span3 }, ts''') ->
               let ts''', is = scan_imports ts'' in
               (ts''', s :: is)
-          | _ -> assert false)
-      | _ -> assert false)
+          | _ -> raise (Errors.Expected { v = ";"; span = span2 }))
+      | _ -> raise (Errors.Expected { v = "import path"; span = span1 }))
   | front -> ((fun () -> front), [])
 
-let bind_expect f e x =
+let expect f e x =
   match f x with Some y -> y | _ -> raise (Errors.Expected e)
 
-let bind_x x =
-  bind_expect (fun (ts : Token.token Stream.t) ->
+let expect_x x =
+  expect (fun (ts : Token.token Stream.t) ->
       match ts () with
       | Stream.Head ({ v; span }, ts') when v = x -> Some (ts', span)
       | _ -> None)
 
-let bind_name e x =
-  bind_expect
+let expect_name e x =
+  expect
     (fun (ts : Token.token Stream.t) ->
       match ts () with
       | Stream.Head ({ v = Token.Name name }, ts') -> Some (ts', name)
@@ -56,7 +56,7 @@ let rec parse_type (ts : Token.token Stream.t) :
         parse_mult ts' parse_type Token.Comma
       in
       let ts''', (sn, _, end_loc) =
-        bind_x Token.Rparen { v = "matching )"; span } ts''
+        expect_x Token.Rparen { v = "matching )"; span } ts''
       in
       let sn, start_loc, _ = span in
       let t = if List.is_empty types then Ast.PtUnit else Ast.PtTup types in
@@ -72,7 +72,7 @@ let rec parse_type (ts : Token.token Stream.t) :
             parse_mult ts2 parse_type Token.Comma
           in
           let ts4, (sn, _, end_loc) =
-            bind_x Token.Gt
+            expect_x Token.Gt
               { v = "matching >"; span = (sn, start_loc, end_loc) }
               ts3
           in
@@ -95,6 +95,12 @@ let rec parse_type (ts : Token.token Stream.t) :
 and advance_type ts (left : Ast.parsed_type) =
   let front = ts () in
   match front with
+  | Stream.Head ({ v = Token.Lbrack; span }, ts') ->
+      let ts'', (_, _, end_loc) =
+        expect_x Token.Rbrack { v = "matching ]"; span } ts'
+      in
+      let sn, start_loc, _ = left.span in
+      advance_type ts'' { v = Ast.PtList left; span = (sn, start_loc, end_loc) }
   | Stream.Head ({ v = Token.To; span }, ts') -> (
       match parse_type ts' with
       | ts'', None -> raise (Errors.Expected { v = "type"; span })
@@ -107,8 +113,8 @@ and advance_type ts (left : Ast.parsed_type) =
       let old_ts = fun () -> front in
       (old_ts, left)
 
-let bind_type e x =
-  bind_expect
+let expect_type e x =
+  expect
     (fun ts ->
       match parse_type ts with ts', None -> None | ts', Some t -> Some (ts', t))
     e x
@@ -121,7 +127,8 @@ let parse_param (ts : Token.token Stream.t) :
     match front with
     | Stream.Head ({ v = Token.Name name; span }, ts') ->
         let sn, start_loc, _ = span in
-        let ts'', mt = bind_type { v = "param type"; span } ts' in
+        let ts_colon, _ = expect_x Token.Colon { v = ":"; span } ts' in
+        let ts'', mt = expect_type { v = "param type"; span } ts_colon in
         let _, _, end_loc = mt.span in
         ( ts'',
           Some { v = Ast.PrmLeaf (name, mt); span = (sn, start_loc, end_loc) }
@@ -130,7 +137,7 @@ let parse_param (ts : Token.token Stream.t) :
         let sn, start_loc, _ = span in
         let ts'', ps = parse_mult ts' helper Token.Comma in
         let ts''', (sn, _, end_loc) =
-          bind_x Token.Rparen { v = "matching )"; span } ts''
+          expect_x Token.Rparen { v = "matching )"; span } ts''
         in
         let v' =
           if List.length ps = 0 then Ast.PrmUnit
@@ -148,8 +155,8 @@ let parse_param (ts : Token.token Stream.t) :
   | Stream.Head ({ v = Token.Lparen; span }, ts') -> helper old_ts
   | _ -> (old_ts, None)
 
-let bind_param e x =
-  bind_expect
+let expect_param e x =
+  expect
     (fun ts ->
       match parse_param ts with
       | ts', None -> None
@@ -184,16 +191,16 @@ let parse_typevars (ts : Token.token Stream.t) :
           Token.Comma
       in
       let ts''', _ =
-        bind_x Token.Rbrack { v = "matching ]"; span = lspan } ts''
+        expect_x Token.Rbrack { v = "matching ]"; span = lspan } ts''
       in
       (ts''', typevars)
   | front -> ((fun () -> front), [])
 
 let parse_typedef (ts : Token.token Stream.t) span :
     Token.token Stream.t * Ast.typedef =
-  let ts', name = bind_name { v = "name"; span } ts in
+  let ts', name = expect_name { v = "name"; span } ts in
   let ts'', tvs = parse_typevars ts' in
-  let ts''', t = bind_type { v = "type"; span } ts'' in
+  let ts''', t = expect_type { v = "type"; span } ts'' in
   (ts''', (name, tvs, t))
 
 let rec parse_pattern (ts : Token.token Stream.t) :
@@ -205,7 +212,7 @@ let rec parse_pattern (ts : Token.token Stream.t) :
   | Stream.Head ({ v = Token.Lparen; span }, ts') ->
       let ts'', ps = parse_mult ts' parse_pattern Token.Comma in
       let ts''', (sn, _, end_loc) =
-        bind_x Token.Rparen { v = "matching )"; span } ts''
+        expect_x Token.Rparen { v = "matching )"; span } ts''
       in
       let v' =
         if List.length ps = 0 then Ast.PtrnUnit
@@ -269,8 +276,8 @@ let combine ({ v = _; span = sn, start_loc, _ } as l : Ast.expr)
   Option.bind v (fun v ->
       Some ({ v; span = (sn, start_loc, end_loc) } : Ast.expr))
 
-let rec bind_expr min_bp =
-  bind_expect (fun ts ->
+let rec expect_expr min_bp =
+  expect (fun ts ->
       match parse_expr ts min_bp with
       | ts', Some expr -> Some (ts', expr)
       | _ -> None)
@@ -309,7 +316,7 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
             parse_mult ts1 (fun ts -> parse_expr ts 0) Token.Comma
           in
           let ts3, (sn, _, end_loc) =
-            bind_x Token.Rparen { v = "matching )"; span } ts2
+            expect_x Token.Rparen { v = "matching )"; span } ts2
           in
           let sn, start_loc, _ = span in
           let e =
@@ -326,7 +333,7 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
             parse_mult ts1 (fun ts -> parse_expr ts 0) Token.Comma
           in
           let ts3, (sn, _, end_loc) =
-            bind_x Token.Rbrack { v = "closing bracket"; span } ts2
+            expect_x Token.Rbrack { v = "closing bracket"; span } ts2
           in
           let sn, start_loc, _ = span in
           let ts4, expr =
@@ -336,10 +343,11 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
           (ts4, Some expr)
       | Token.Fn ->
           let ts1, typevars = parse_typevars ts1 in
-          let ts2, param = bind_param { v = "parameters"; span } ts1 in
-          let ts3, rett = bind_type { v = "result type spec"; span } ts2 in
-          let ts4, (body : Ast.expr) =
-            bind_expr 0 ({ v = "body"; span } : Errors.error) ts3
+          let ts2, param = expect_param { v = "parameters"; span } ts1 in
+          let ts3, _ = expect_x Token.Colon { v = ":"; span } ts2 in
+          let ts4, rett = expect_type { v = "result type spec"; span } ts3 in
+          let ts5, (body : Ast.expr) =
+            expect_expr 0 ({ v = "body"; span } : Errors.error) ts4
           in
 
           let span =
@@ -348,12 +356,12 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
             (sn, start_loc, end_loc)
           in
 
-          let ts5, expr' =
-            advance_expr ts4 min_bp
+          let ts6, expr' =
+            advance_expr ts5 min_bp
               { v = Ast.FnVal (typevars, param, rett, body); span }
           in
-          (ts5, Some expr')
-      | Token.Bind ->
+          (ts6, Some expr')
+      | Token.Let ->
           let sn, start_loc, end_loc = span in
           let ts2, ptrn =
             match parse_pattern ts1 with
@@ -361,22 +369,23 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
             | ts2, Some ptrn -> (ts2, ptrn)
           in
           let ts3, ({ span = sn, _, end_loc; _ } as expr : Ast.expr) =
-            bind_expr 0
+            expect_expr 0
               { v = "expression"; span = (sn, start_loc, end_loc) }
               ts2
           in
           let ts4, expr =
             advance_expr ts3 min_bp
-              { v = Ast.Bind (ptrn, expr); span = (sn, start_loc, end_loc) }
+              { v = Ast.Let (ptrn, expr); span = (sn, start_loc, end_loc) }
           in
           (ts4, Some expr)
       | Token.Fun ->
-          let ts1, name = bind_name { v = "name"; span } ts1 in
+          let ts1, name = expect_name { v = "name"; span } ts1 in
           let ts1, typevars = parse_typevars ts1 in
           let ts2, params = parse_params ts1 in
-          let ts3, rett = bind_type { v = "result type spec"; span } ts2 in
-          let ts4, (body : Ast.expr) =
-            bind_expr 0 ({ v = "body"; span } : Errors.error) ts3
+          let ts3, _ = expect_x Token.Colon { v = ":"; span } ts2 in
+          let ts4, rett = expect_type { v = "result type spec"; span } ts3 in
+          let ts5, (body : Ast.expr) =
+            expect_expr 0 ({ v = "body"; span } : Errors.error) ts4
           in
 
           let span =
@@ -402,38 +411,38 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
             let e, t = helper ps' in
             ({ v = Ast.Fun (name, typevars, p, t, e); span } : Ast.expr)
           in
-          let ts5, expr' = advance_expr ts4 min_bp expr in
-          (ts5, Some expr')
+          let ts6, expr' = advance_expr ts5 min_bp expr in
+          (ts6, Some expr')
       | Token.If ->
           let sn, start_loc, end_loc = span in
           let ts2, (_, _, end_loc) =
-            bind_x Token.Lparen
+            expect_x Token.Lparen
               { v = "condition"; span = (sn, start_loc, end_loc) }
               ts1
           in
           let ts3, expr =
-            bind_expr 0
+            expect_expr 0
               { v = "expression"; span = (sn, start_loc, end_loc) }
               ts2
           in
           let _, _, end_loc = expr.span in
           let ts4, (_, _, end_loc) =
-            bind_x Token.Rparen
+            expect_x Token.Rparen
               { v = "matching )"; span = (sn, start_loc, end_loc) }
               ts3
           in
           let ts5, ({ span = sn, _, end_loc } as body : Ast.expr) =
-            bind_expr 0
+            expect_expr 0
               { v = "expression"; span = (sn, start_loc, end_loc) }
               ts4
           in
           let ts6, (sn, _, end_loc) =
-            (bind_x Token.Else)
+            (expect_x Token.Else)
               { v = "else"; span = (sn, start_loc, end_loc) }
               ts5
           in
           let ts7, ({ span = sn, _, end_loc } as body2 : Ast.expr) =
-            bind_expr 0
+            expect_expr 0
               { v = "expression"; span = (sn, start_loc, end_loc) }
               ts6
           in
@@ -449,7 +458,7 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
           let sn, start_loc, end_loc = span in
           let ts2, head, tail = parse_expr_seq span ts1 in
           let ts3, (sn, _, end_loc) =
-            (bind_x Token.Rbrace)
+            (expect_x Token.Rbrace)
               { v = "'}'"; span = (sn, start_loc, end_loc) }
               ts2
           in
@@ -460,7 +469,7 @@ and parse_expr (ts : Token.token Stream.t) min_bp =
           (ts4, Some expr)
       | v when is_prefix v -> (
           let ts'', inner =
-            bind_expr prefix_bp { v = "following expression"; span } ts1
+            expect_expr prefix_bp { v = "following expression"; span } ts1
           in
           let inner' = prefix_combine token inner in
           match inner' with
@@ -477,9 +486,9 @@ and advance_expr ts min_bp (left : Ast.expr) : Token.token Stream.t * Ast.expr =
       let old_ts = fun () -> front in
       (old_ts, left)
   | Stream.Head ({ v = Token.Lbrack; span }, ts') ->
-      let ts'', inner = bind_expr 0 { v = "following expression"; span } ts' in
+      let ts'', inner = expect_expr 0 { v = "following expression"; span } ts' in
       let ts''', (sn, _, end_loc) =
-        bind_x Token.Rbrack { v = "matching ]"; span } ts''
+        expect_x Token.Rbrack { v = "matching ]"; span } ts''
       in
       let sn, start_loc, _ = left.span in
       advance_expr ts''' min_bp
@@ -492,7 +501,7 @@ and advance_expr ts min_bp (left : Ast.expr) : Token.token Stream.t * Ast.expr =
             (old_ts, left)
           else
             let ts'', right =
-              bind_expr r { v = "right expression"; span } ts'
+              expect_expr r { v = "right expression"; span } ts'
             in
             match combine left token right with
             | None -> assert false
@@ -519,7 +528,7 @@ and parse_expr_seq span ts : Token.token Stream.t * Ast.stmt Queue.t * Ast.expr
     match ts () with
     | Stream.Head ({ v = Token.Type; span }, ts') ->
         let ts'', td = parse_typedef ts' span in
-        let ts''', _ = bind_x Token.Semicolon { v = ";"; span } ts'' in
+        let ts''', _ = expect_x Token.Semicolon { v = ";"; span } ts'' in
         Queue.add (Ast.Typedef td) head;
         helper span ts'''
     | front -> (

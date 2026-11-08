@@ -1,0 +1,17 @@
+# Lists and indexing
+
+let xs [1, 2, 3, 4];
+println(itoa(xs[0]));
+println(itoa(xs[3]));
+
+let nested [[1, 2], [3]];
+println(itoa(nested[1][0]));
+
+let words ["alpha", "beta"];
+println(words[1]);
+
+let flags [true, false];
+if (flags[0]) println("first") else println("second");
+if (flags[1]) println("first") else println("second");
+
+()

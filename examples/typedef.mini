@@ -1,12 +1,12 @@
 # create type aliases
 type real float;
-fun half (r real) real (r / 2.0);
+fun half (r : real) : real (r / 2.0);
 println (ftoa (half 84.0));
 
 # parametric polymorphism
 type pair [a] (a, a);
-fun add (p pair<int>) int {
-    bind (a, b) p;
+fun add (p : pair<int>) : int {
+    let (a, b) p;
     a + b
 };
 println (itoa (add (66, 1)));

@@ -1,0 +1,23 @@
+# Boolean logic and operator precedence
+
+let show fn (b : bool) : unit (if (b) println("true") else println("false"));
+
+show (true & true);
+show (true & false);
+show (false | true);
+show (true ^ false);
+show (true ^ true);
+show (!false);
+show (!true);
+
+# & binds tighter than ^, which binds tighter than |
+show (true | false & false);
+show ((true | false) & false);
+show (true ^ true & false);
+show (false | true ^ true);
+
+# prefix ! binds tighter than binary operators
+show (!true & false);
+show (!(true & false));
+
+()

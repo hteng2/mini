@@ -1,0 +1,2 @@
+let z 0;
+println(itoa(10 % z))

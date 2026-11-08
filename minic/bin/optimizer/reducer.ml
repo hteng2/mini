@@ -53,7 +53,9 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
           (false, { ir with v = Ir2.IDiv (e1', e2') })
         else
           match (e1'.v, e2'.v) with
-          | Ir2.Int n1, Ir2.Int n2 -> (true, { ir with v = Ir2.Int (n1 / n2) })
+          | Ir2.Int n1, Ir2.Int n2 ->
+              if n2 <> 0 then (true, { ir with v = Ir2.Int (n1 / n2) })
+              else (false, { ir with v = Ir2.IDiv (e1', e2') })
           | _ -> assert false)
     | Ir2.IMod (e1, e2) -> (
         let ctx' = { exprtail = true; fntail = false; fn = false } in
@@ -350,10 +352,10 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
         if ctx.fntail then (false, { ir with v = Ir2.FnTailCall (fn', arg') })
         else (false, { ir with v = Ir2.FnCall (fn', arg') })
     | Ir2.FnTailCall (e1, es) -> assert false
-    | Ir2.Bind (s, e) ->
+    | Ir2.Let (s, e) ->
         let ctx' = { exprtail = true; fntail = false; fn = false } in
         let pure, e' = reduce e ctx' in
-        (false, { ir with v = Ir2.Bind (s, e') })
+        (false, { ir with v = Ir2.Let (s, e') })
     | Ir2.If (e1, e2, e3) ->
         let ctx' = { exprtail = true; fntail = false; fn = false } in
         let pure1, e1' = reduce e1 ctx' in
@@ -363,7 +365,8 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
         if pure1 then
           match e1'.v with
           | Ir2.Bool b ->
-              (true, { (if b then e2' else e3') with span = ir.span })
+              ( (if b then pure2 else pure3),
+                { (if b then e2' else e3') with span = ir.span } )
           | _ -> (false, { ir with v = Ir2.If (e1', e2', e3') })
         else (false, { ir with v = Ir2.If (e1', e2', e3') })
     | Ir2.Block es ->

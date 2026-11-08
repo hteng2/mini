@@ -1,0 +1,2 @@
+# Regression: constant folding must not raise OCaml's Division_by_zero.
+10 / 0

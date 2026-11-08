@@ -39,7 +39,7 @@ pub enum Code {
     Fn(Vec<u64>, u64, u64),
     Call,
     TailCall,
-    Bind(u64),
+    Let(u64),
     Val(u64),
     If,
     Jmp(i64),
@@ -163,10 +163,10 @@ pub fn decode(buffer: &[u8]) -> Program {
                 code.push(Code::TailCall);
             }
 
-            // bind
+            // let
             (10, 0) => {
                 let n = bytes_to_u64(&buffer[i..i + 8]);
-                code.push(Code::Bind(n));
+                code.push(Code::Let(n));
                 i += 8;
             }
             (10, 1) => {

@@ -2,6 +2,7 @@
 
 type rt =
   | RtBase of int * resolved_type list
+  | RtList of resolved_type
   | RtFn of resolved_type * resolved_type
   | RtTup of resolved_type list
   | RtUnit
@@ -52,7 +53,7 @@ type e =
   | FnVal of typevars * param * int list * resolved_type * int * int * expr
   | FnCall of expr * expr
   (* decs *)
-  | Bind of pattern * expr
+  | Let of pattern * expr
   | If of expr * expr * expr
   (* closure captures, body *)
   | Block of stmt Array.t * expr

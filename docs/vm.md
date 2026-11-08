@@ -68,7 +68,7 @@ Floats are encoded as their IEEE-754 bit patterns. Instructions without an opera
 | 8      | 0          | `fn`        | **see below** | create a closure                                         |
 | 9      | 0          | `call`      | –             | call a closure or builtin                                |
 | 9      | 1          | `tailcall`  | –             | tail-call a closure or builtin                           |
-| 10     | 0          | `bind`      | int           | pop a value and store it in variable slot `n`            |
+| 10     | 0          | `let`       | int           | pop a value and store it in variable slot `n`            |
 | 10     | 1          | `val`       | int           | push the value of variable slot `n`                      |
 | 11     | 0          | `if`        | –             | pop a condition; skip the next instruction if true       |
 | 12     | 0          | `jmp`       | int           | add the operand to the program counter                   |
@@ -78,7 +78,7 @@ Notes:
 
 - `pushc` encodes its value in the sub-opcode byte: a character code, `1` for `true`, or `0` for `false` and `void`.
 - `jmpbck` returns from a function body by jumping to the address saved by the most recent `call`/`tailcall`.
-- `bind` and `val` address variable slots of the current frame. The header's symbol count is the size of the initial frame, whose first slots hold the builtins.
+- `let` and `val` address variable slots of the current frame. The header's symbol count is the size of the initial frame, whose first slots hold the builtins.
 
 ### Operations (opcode 3)
 

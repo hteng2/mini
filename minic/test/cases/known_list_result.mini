@@ -1,0 +1,7 @@
+# Regression: the element type of a `list` result must be substituted so
+# the result can be indexed or printed.
+let xs list(fn (i : int) : int (i * i), 4);
+
+println(itoa(xs[0]));
+println(itoa(xs[3]));
+()

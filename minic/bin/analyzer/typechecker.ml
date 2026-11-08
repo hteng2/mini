@@ -28,6 +28,7 @@ let rec translate_type (t : Ir1.resolved_type)
              })
       else List.iter2 (Hashtbl.add assignments) tvs ps';
       Types.apply t' assignments
+  | Ir1.RtList t -> Types.List (translate_type t tds)
   | Ir1.RtFn (t1, t2) -> Types.Fn (translate_type t1 tds, translate_type t2 tds)
   | Ir1.RtTup ts -> (
       let ts' = List.map (fun t -> translate_type t tds) ts in
@@ -153,7 +154,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
         match (t1, t2) with
         | Types.Int, Types.Int -> ({ v = Ir2.INeq (e1', e2'); span }, Types.Bool)
         | Types.Bool, Types.Bool ->
-            ({ v = Ir2.BEq (e1', e2'); span }, Types.Bool)
+            ({ v = Ir2.Xor (e1', e2'); span }, Types.Bool)
         | Types.Char, Types.Char ->
             ({ v = Ir2.CNeq (e1', e2'); span }, Types.Bool)
         | _ ->
@@ -200,8 +201,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
                  {
                    v =
                      Format.sprintf
-                       "expected int >= int, float >= float, or char >= char, \
-                        got %s >= %s"
+                       "expected int >= int or char >= char, got %s >= %s"
                        (Types.t_to_str t1) (Types.t_to_str t2);
                    span;
                  }))
@@ -238,8 +238,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
                  {
                    v =
                      Format.sprintf
-                       "expected int < int, float < float, or char < char, got \
-                        %s < %s"
+                       "expected int <= int or char <= char, got %s <= %s"
                        (Types.t_to_str t1) (Types.t_to_str t2);
                    span;
                  }))
@@ -317,8 +316,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
               (Types.TypeError
                  {
                    v =
-                     Format.sprintf
-                       "expected int %% int or float %% float, got %s %s"
+                     Format.sprintf "expected int %% int, got %s %% %s"
                        (Types.t_to_str t1) (Types.t_to_str t2);
                    span;
                  }))
@@ -388,7 +386,7 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
         | Types.Fn (paramt, rest) ->
             let assignments = Hashtbl.create 0 in
             let _ = Types.unify paramt argt assignments span in
-            let rest' = Types.walk rest assignments in
+            let rest' = Types.apply rest assignments in
             ({ v = Ir2.FnCall (fn', arg'); span }, rest')
         | _ ->
             raise
@@ -399,10 +397,10 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
                        (Types.t_to_str fnt);
                    span;
                  }))
-    | Ir1.Bind (ptrn, expr) ->
+    | Ir1.Let (ptrn, expr) ->
         let e', t = check_expr expr typedefs symbols false in
         let ptrn' = match_ptrn_type ptrn span t symbols in
-        ({ v = Ir2.Bind (ptrn', e'); span }, Types.Unit)
+        ({ v = Ir2.Let (ptrn', e'); span }, Types.Unit)
     | Ir1.If (expr, body, body2) ->
         let e', t = check_expr expr typedefs symbols false in
         force_type t Types.Bool

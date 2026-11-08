@@ -1,0 +1,22 @@
+# Atoms: int, float, string, char, bool and unit
+
+println("int:");
+println(itoa(42));
+
+println("float:");
+println(ftoa(3.5));
+
+println("string:");
+println("hello, world!");
+
+println("char:");
+let letter 'A';
+if (letter = 'A') println("A") else println("?");
+
+println("bool:");
+let t true;
+let f false;
+if (t) println("true") else println("false");
+if (f) println("true") else println("false");
+
+()

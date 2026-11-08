@@ -16,6 +16,7 @@ type t =
   | Rbrace
   | Comma
   | Semicolon
+  | Colon
   (* types *)
   | To
   (* ordered comparison *)
@@ -37,7 +38,7 @@ type t =
   | Not
   | Xor
   (* keywords *)
-  | Bind
+  | Let
   | Fun
   | If
   | Else

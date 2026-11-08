@@ -2,7 +2,7 @@ open Minic_lib
 
 let n2t n =
   match n with
-  | "bind" -> Some Token.Bind
+  | "let" -> Some Token.Let
   | "true" -> Some Token.True
   | "false" -> Some Token.False
   | "if" -> Some Token.If
@@ -179,6 +179,7 @@ and t_op src sn (start, head) =
       | '}' -> Stream.Head ({ v = Token.Rbrace; span }, t src' sn head)
       | ',' -> Stream.Head ({ v = Token.Comma; span }, t src' sn head)
       | ';' -> Stream.Head ({ v = Token.Semicolon; span }, t src' sn head)
+      | ':' -> Stream.Head ({ v = Token.Colon; span }, t src' sn head)
       | '=' -> Stream.Head ({ v = Token.Eq; span }, t src' sn head)
       | '>' -> lex_2 src' span Token.Gt '=' Token.Ge
       | '<' -> lex_2 src' span Token.Lt '=' Token.Le

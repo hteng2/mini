@@ -1,0 +1,2 @@
+# Regression: a malformed import must produce a diagnostic.
+import "x"

@@ -1,0 +1,6 @@
+(cram
+ (deps
+  %{bin:minic}
+  (source_tree cases)
+  (source_tree errors)
+  (source_tree imports)))

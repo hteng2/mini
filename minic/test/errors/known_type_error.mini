@@ -1,0 +1,2 @@
+# Regression: compile errors must exit non-zero.
+1 + true

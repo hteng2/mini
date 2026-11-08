@@ -1,4 +1,4 @@
-bind printTwice fn (s char[]) void {
+let printTwice fn (s : char[]) : unit {
     println s;
     println s;
     ()

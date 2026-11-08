@@ -44,12 +44,17 @@ pub fn builtin_println(e: EntryValue) -> ExitValue {
 }
 
 pub fn builtin_readline(_: EntryValue) -> ExitValue {
-    let s = match io::read_to_string(io::stdin()) {
-        Err(_) => vec![],
-        Ok(v) => v.bytes().map(|b| Value::Int(b as i64)).collect(),
-    };
+    let mut line = String::new();
+    let _ = io::stdin().read_line(&mut line);
 
-    let res = Value::List(s);
+    if line.ends_with('\n') {
+        line.pop();
+        if line.ends_with('\r') {
+            line.pop();
+        }
+    }
+
+    let res = Value::List(line.bytes().map(|b| Value::Int(b as i64)).collect());
 
     ExitValue::Done(Value::Ref(Arc::new(res)))
 }

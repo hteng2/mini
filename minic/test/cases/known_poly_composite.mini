@@ -1,0 +1,8 @@
+# Regression: polymorphic functions returning a composite type must
+# substitute their type variables in the call result.
+let dup fn [a] (x : a) : (a, a) ((x, x));
+
+let (l, r) dup 7;
+println(itoa(l));
+println(itoa(r));
+()

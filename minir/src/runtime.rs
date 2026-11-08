@@ -301,7 +301,7 @@ fn exec(
                     pc += 1
                 }
             }
-            Code::Bind(u) => {
+            Code::Let(u) => {
                 let v = stack.pop().unwrap();
                 frames.last_mut().unwrap()[*u as usize] = v;
                 pc += 1;

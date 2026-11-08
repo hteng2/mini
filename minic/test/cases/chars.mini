@@ -1,0 +1,24 @@
+# Character comparisons
+
+let a 'a';
+let b 'b';
+let x 'x';
+let y 'y';
+let z 'z';
+
+if (a < b) println("lt") else println("ge");
+if (a <= a) println("le") else println("gt");
+if (z > a) println("gt") else println("le");
+if (z >= z) println("ge") else println("lt");
+if (x = x) println("eq") else println("ne");
+if (x != y) println("ne") else println("eq");
+
+let c 'q';
+println(if (c = 'q') "q" else "not q");
+
+let newline '\n';
+let tab '\t';
+if (newline = '\n') println("newline escape") else println("bad");
+if (tab = '\t') println("tab escape") else println("bad");
+
+()

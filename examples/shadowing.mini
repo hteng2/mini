@@ -1,10 +1,10 @@
 # binds shadow each other
 
-bind x "a";
-bind getA fn () char[] (x);
+let x "a";
+let getA fn () : char[] (x);
 
-bind x "b";
-bind getB fn () char[] (x);
+let x "b";
+let getB fn () : char[] (x);
 
 println(getA());
 println(getB());

@@ -1,0 +1,15 @@
+# Constant folding of pure expressions and if expressions
+
+println(itoa(2 + 3 * 4));
+println(itoa(-(2 + 3)));
+
+let x if (true) 10 else 20;
+println(itoa(x));
+
+let y if (false) 10 else 20;
+println(itoa(y));
+
+println(itoa(if (1 < 2) 100 else 200));
+println(itoa(if (1 > 2) 100 else 200));
+
+()

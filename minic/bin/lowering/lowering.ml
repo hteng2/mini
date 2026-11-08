@@ -106,7 +106,7 @@ and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
         h es (fun () -> Queue.add (Ir3.Tuple len) q |> k)
     | Ir2.FnVal (p, c, symcnt, body) ->
         let m = Queue.create () in
-        gen_bind p m;
+        gen_let p m;
         gen_expr body (fun body' ->
             Queue.add
               (Ir3.FnVal
@@ -123,10 +123,10 @@ and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
     | Ir2.FnTailCall (fn, arg) ->
         helper fn (fun () ->
             helper arg (fun () -> Queue.add Ir3.FnTailCall q |> k))
-    | Ir2.Bind (ptrn, expr) ->
+    | Ir2.Let (ptrn, expr) ->
         gen_expr expr (fun expr' ->
             Queue.transfer expr' q;
-            gen_bind ptrn q;
+            gen_let ptrn q;
             Queue.add Ir3.Void q;
             () |> k)
     | Ir2.If (expr, body1, body2) ->
@@ -149,13 +149,13 @@ and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
   in
   helper expr (fun () -> q |> k)
 
-and gen_bind p q =
+and gen_let p q =
   match p with
   | Ir2.PtrnUnit -> Queue.add Ir3.Pop q
-  | Ir2.PtrnLeaf i -> Queue.add (Ir3.Bind i) q
+  | Ir2.PtrnLeaf i -> Queue.add (Ir3.Let i) q
   | Ir2.PtrnTuple ps ->
       Queue.add Ir3.Destruct q;
-      List.iter (fun p -> gen_bind p q) ps
+      List.iter (fun p -> gen_let p q) ps
 
 let run (ds, sc) =
   gen_exprs ds (fun ds' ->

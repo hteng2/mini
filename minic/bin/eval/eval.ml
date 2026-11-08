@@ -335,7 +335,7 @@ let exec es scope =
             helper (i + 1) scope
         | _ -> assert false)
     (* decs *)
-    | Ir3.Bind id ->
+    | Ir3.Let id ->
         let v = Stack.pop vs in
         scope.(id) <- v;
         helper (i + 1) scope

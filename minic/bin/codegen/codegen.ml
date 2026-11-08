@@ -68,8 +68,8 @@ let bc_to_ints (bc : Ir3.ir3) : int list =
            ]
   | FnCall -> [ 9; 0 ]
   | FnTailCall -> [ 9; 1 ]
-  (* bind *)
-  | Bind i -> 10 :: 0 :: u8_to_bytes (Int64.of_int i)
+  (* let *)
+  | Let i -> 10 :: 0 :: u8_to_bytes (Int64.of_int i)
   | Name i -> 10 :: 1 :: u8_to_bytes (Int64.of_int i)
   (* control flow *)
   | If -> [ 11; 0 ]

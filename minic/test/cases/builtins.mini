@@ -1,0 +1,22 @@
+# Builtins
+
+print("print works\n");
+println("println works");
+
+println(itoa(123));
+println(ftoa(2.5));
+println(itoa(ftoi(9.9)));
+println(ftoa(itof(7)));
+println(itoa(atoi("456")));
+println(itoa(atoi("not a number")));
+
+# list builds its argument by calling the callback in order
+let xs list(fn (i : int) : int {
+    println(itoa(i));
+    i * i
+}, 3);
+
+# seq is parallel; use a single element to keep side effects deterministic
+let ys seq(fn (i : int) : int (i + 1), 1);
+
+()

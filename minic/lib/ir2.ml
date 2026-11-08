@@ -59,7 +59,7 @@ type e =
   | FnCall of expr * expr
   | FnTailCall of expr * expr
   (* decs *)
-  | Bind of pattern * expr
+  | Let of pattern * expr
   | If of expr * expr * expr
   (* closure captures, body *)
   | Block of expr Array.t

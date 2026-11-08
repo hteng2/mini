@@ -1,0 +1,7 @@
+# Bytecode generation exercise: constants, closures, tuples,
+# destructuring, lists, indexing and calls.
+let f fn (x : int) : int (x + 1);
+let t (1, 2);
+let (a, b) t;
+let l [a, b, f a];
+l[2]
