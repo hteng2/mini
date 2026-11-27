@@ -81,4 +81,5 @@ let run out (bcs, sc) =
   List.iter (fun i -> output_byte file i) (u8_to_bytes (Int64.of_int sc));
   Array.iter
     (fun bc -> List.iter (fun i -> output_byte file i) (bc_to_ints bc))
-    bcs
+    bcs;
+  close_out file

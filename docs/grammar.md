@@ -2,9 +2,7 @@
 
 Start form: File
 
-File -> Imports Program
-
-Imports -> EMPTY | `Import` `Str` `Semicolon` Imports
+File -> Program
 
 Program -> Expr | Expr `Semicolon` Program | Typedef `Semicolon` Program
 
@@ -45,7 +43,7 @@ UnOp -> `Add` Expr | `Sub` Expr | `Not` Expr
 
 **Stmt**
 
-Let -> `Let` Pattern(`Name`) Expr
+Let -> `Let` Pattern(`Name`) `Eq` Expr
 
 Fun -> `Fun` Name Typevars Params `Colon` Type Expr
 

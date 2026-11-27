@@ -1,5 +1,0 @@
-import "math.mini";
-
-let quadruple fn (x : int) : int (double (double x));
-let lib_name "extra";
-()

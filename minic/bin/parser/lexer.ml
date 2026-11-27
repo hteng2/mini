@@ -9,7 +9,6 @@ let n2t n =
   | "else" -> Some Token.Else
   | "fn" -> Some Token.Fn
   | "fun" -> Some Token.Fun
-  | "import" -> Some Token.Import
   | "type" -> Some Token.Type
   | _ -> None
 
@@ -24,7 +23,7 @@ let rec stream src sn = t src sn (1, 1)
 and t src sn head =
  fun () ->
   match src () with
-  | Stream.End -> Stream.End
+  | Stream.End () -> Stream.End (sn, head, head)
   | Stream.Head (c, src') as front ->
       let src = fun () -> front in
       if Char.Ascii.is_white c then (t src' sn (move_head c head)) ()
@@ -72,7 +71,7 @@ and t_string src sn s0 (start, head) =
             (Errors.Expected
                { v = "closing \""; span = (sn, start, move_head '"' start) }))
   | Stream.Head (c, src') -> t_string src' sn (c :: s0) (start, move_head c head)
-  | Stream.End ->
+  | Stream.End () ->
       raise
         (Errors.Expected
            { v = "closing \""; span = (sn, start, move_head '"' start) })
@@ -81,7 +80,7 @@ and t_char src sn (start, head) =
   match src () with
   | Stream.Head ('\'', src') ->
       raise (Errors.Expected { v = "character"; span = (sn, start, head) })
-  | Stream.End ->
+  | Stream.End () ->
       raise (Errors.Expected { v = "character"; span = (sn, start, head) })
   | Stream.Head ('\\', src') -> (
       let head = move_head '\\' head in
@@ -109,7 +108,7 @@ and t_char src sn (start, head) =
                   raise
                     (Errors.Expected
                        { v = "matching \'"; span = (sn, start, head) })))
-      | Stream.End ->
+      | Stream.End () ->
           raise
             (Errors.Expected
                { v = "matching \'"; span = (sn, start, move_head '"' start) }))
@@ -166,7 +165,7 @@ and t_op src sn (start, head) =
           ({ v = t0; span = (sn, start, head) }, t (fun () -> front) sn head)
   in
   match src () with
-  | Stream.End -> assert false
+  | Stream.End () -> assert false
   | Stream.Head (c, src') -> (
       let head = move_head c head in
       let span = (sn, start, head) in

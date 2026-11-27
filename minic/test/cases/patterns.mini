@@ -1,21 +1,21 @@
 # Patterns: unit, tuple and nested tuple patterns
 
-let () ();
+let () = ();
 
-let (a, b) (1, 2);
+let (a, b) = (1, 2);
 println(itoa(a + b));
 
-let ((x, y), (z, w)) ((3, 4), (5, 6));
+let ((x, y), (z, w)) = ((3, 4), (5, 6));
 println(itoa(x + y + z + w));
 
-let first fn ((p : (int, int), q : int)) : int {
-    let (u, v) p;
+let first = fn ((p : (int, int), q : int)) : int {
+    let (u, v) = p;
     u + v + q
 };
 println(itoa(first ((7, 8), 9)));
 
-let make fn (a : int) : (int, int) ((a, a + 1));
-let (l, r) make 10;
+let make = fn (a : int) : (int, int) ((a, a + 1));
+let (l, r) = make 10;
 println(itoa(l));
 println(itoa(r));
 

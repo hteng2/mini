@@ -2,5 +2,5 @@
 # type after the parameter list.
 fun dup (x : int) : (int, int) ((x, x));
 
-let (l, r) dup 7;
+let (l, r) = dup 7;
 println(itoa(l))

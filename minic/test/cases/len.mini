@@ -1,0 +1,18 @@
+# len returns the number of elements in a list
+
+let empty = [];
+println(itoa(len(empty)));
+
+let ints = [10, 20, 30, 40];
+println(itoa(len(ints)));
+
+let nested = [[1, 2], [3, 4, 5]];
+println(itoa(len(nested)));
+
+let word = "hello";
+println(itoa(len(word)));
+
+let squares = list(fn (i : int) : int (i * i), 5);
+println(itoa(len(squares)));
+
+()

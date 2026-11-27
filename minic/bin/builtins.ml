@@ -73,7 +73,8 @@ let fns : builtinFn list =
       fnType = Types.Fn (Types.Unit, Types.List Types.Char);
       pure = false;
       def =
-        (fun _ _ ->
+        (fun _ v ->
+          let _ = Stack.pop v in
           Values.List
             (Array.of_list
                (read_line () |> String.to_seq |> List.of_seq
@@ -186,29 +187,15 @@ let fns : builtinFn list =
           | _ -> assert false);
     };
     {
-      name = "seq";
+      name = "len";
       fnType =
         (let i = get_id () in
-         Types.Fn
-           ( Types.Tuple [ Types.Fn (Types.Int, Types.All i); Types.Int ],
-             Types.List (Types.All i) ));
-      pure = false;
+         Types.Fn (Types.List (Types.All i), Types.Int));
+      pure = true;
       def =
         (fun h v ->
           match Stack.pop v with
-          | Values.Tuple [ fn; len ] -> (
-              match (fn, len) with
-              | Values.Fn (closure, symcnt, loc), Values.Int n ->
-                  let vs =
-                    Array.init n (fun i ->
-                        let scope' = Array.make symcnt Values.Nil in
-                        scope'.(0) <- fn;
-                        Array.iteri (fun i v -> scope'.(i + 1) <- v) closure;
-                        Stack.push (Values.Int i) v;
-                        h loc scope')
-                  in
-                  Values.List vs
-              | _ -> assert false)
+          | Values.List l -> Values.Int (Array.length l)
           | _ -> assert false);
     };
   ]

@@ -1,17 +1,17 @@
 # Tuples, destructuring and tuple parameters
 
-let t (1, "two", '3');
-let (a, b, c) t;
+let t = (1, "two", '3');
+let (a, b, c) = t;
 println(itoa(a));
 println(b);
 if (c = '3') println("char ok") else println("bad");
 
-let nested ((1, 2), (3, 4));
-let ((x, y), (z, w)) nested;
+let nested = ((1, 2), (3, 4));
+let ((x, y), (z, w)) = nested;
 println(itoa(x + y + z + w));
 
-let pair fn (p : (int, int)) : int {
-    let (u, v) p;
+let pair = fn (p : (int, int)) : int {
+    let (u, v) = p;
     u + v
 };
 println(itoa(pair (5, 6)));

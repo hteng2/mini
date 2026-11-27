@@ -28,6 +28,10 @@ let rec t_to_str (t : t) : string =
   | Tuple ts ->
       Printf.sprintf "(%s)" (String.concat ", " (List.map t_to_str ts))
 
+let print t lvl =
+  print_string (String.make (2 * lvl) ' ');
+  print_endline (t_to_str t)
+
 (* HM unification *)
 let rec walk t assignments : t =
   match t with
@@ -86,6 +90,9 @@ let unify t_def t_call assignments span =
     | All n0, _ ->
         assign n0 tc';
         tc'
+    | _, All n1 ->
+        assign n1 td';
+        td'
     | Some n0, Some n1 ->
         if n0 = n1 then td' else raise (unify_err t_def t_call span)
     | Int, Int | Float, Float | Bool, Bool | Char, Char | Unit, Unit -> t_def

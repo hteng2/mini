@@ -1,5 +1,5 @@
 # pattern matching with tuples
-let (a, b) ("b is true", true);
+let (a, b) = ("b is true", true);
 if (b) {
     println a
 } else {
@@ -7,7 +7,7 @@ if (b) {
 };
 
 # nested pattern matching, even in functions
-let f fn (_ : unit, (a : char[], b : bool)) : unit {
+let f = fn (_ : unit, (a : char[], b : bool)) : unit {
     if (b) {
         println a
     } else {

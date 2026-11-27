@@ -10,12 +10,12 @@ println("string:");
 println("hello, world!");
 
 println("char:");
-let letter 'A';
+let letter = 'A';
 if (letter = 'A') println("A") else println("?");
 
 println("bool:");
-let t true;
-let f false;
+let t = true;
+let f = false;
 if (t) println("true") else println("false");
 if (f) println("true") else println("false");
 

@@ -1,9 +1,8 @@
 use crate::builtin::*;
 use crate::decoder::{Code, Optype, Program};
 use crate::value::*;
-use rayon::prelude::*;
 use std::panic;
-use std::sync::Arc;
+use std::rc::Rc;
 use std::vec;
 
 impl Clone for Value {
@@ -13,7 +12,7 @@ impl Clone for Value {
             Value::Nil => Value::Nil,
             Value::Int(i) => Value::Int(*i),
             Value::Float(f) => Value::Float(*f),
-            Value::Ref(r) => Value::Ref(Arc::clone(r)),
+            Value::Ref(r) => Value::Ref(Rc::clone(r)),
             Value::List(_) | Value::Tuple(_) | Value::Fn(_, _, _) | Value::Builtin(_) => panic!(),
         }
     }
@@ -158,24 +157,6 @@ fn exec_builtin(p: &Program, stack: &mut Vec<Value>, i: usize, arg: Value) {
                 .for_each(|i| frame[i + 1] = cs[i].clone());
             let val = exec(p, vec![frame], vec![arg], vec![], *loc);
             ev = f(EntryValue::ListReentry(val, acc, g, len));
-        } else if let ExitValue::SeqCallback(g, len) = ev {
-            let Value::Fn(cs, sc, loc) = val_deref(&g) else {
-                panic!()
-            };
-            let mut frame = init_frame(*sc);
-            frame[0] = g.clone();
-            (0..cs.len())
-                .into_iter()
-                .for_each(|i| frame[i + 1] = cs[i].clone());
-
-            let vs: Vec<Value> = (0..len)
-                .into_par_iter()
-                .map(|i| {
-                    let arg = Value::Int(i as i64);
-                    exec(p, vec![frame.clone()], vec![arg], vec![], *loc)
-                })
-                .collect();
-            ev = f(EntryValue::SeqReentry(vs));
         } else {
             break;
         }
@@ -223,7 +204,7 @@ fn exec(
                 }
                 v.reverse();
                 let v = Value::List(v);
-                stack.push(Value::Ref(Arc::new(v)));
+                stack.push(Value::Ref(Rc::new(v)));
                 pc += 1
             }
             Code::At => {
@@ -242,7 +223,7 @@ fn exec(
                 }
                 v.reverse();
                 let v = Value::Tuple(v);
-                stack.push(Value::Ref(Arc::new(v)));
+                stack.push(Value::Ref(Rc::new(v)));
                 pc += 1
             }
             Code::Destruct => {
@@ -259,7 +240,7 @@ fn exec(
                     .map(|i| frames.last().unwrap()[*i as usize].clone())
                     .collect();
                 let v = Value::Fn(closure, *sc as usize, pc + 1);
-                stack.push(Value::Ref(Arc::new(v)));
+                stack.push(Value::Ref(Rc::new(v)));
                 pc += 1 + *bz as usize
             }
             Code::Call => {
@@ -346,7 +327,7 @@ pub fn run(p: Program) {
     let mut frame = init_frame(*sc as usize);
     (0..NUM_BUILTINS).into_iter().for_each(|i| {
         let b = Value::Builtin(i);
-        frame[i] = Value::Ref(Arc::new(b));
+        frame[i] = Value::Ref(Rc::new(b));
     });
     frames.push(frame);
 

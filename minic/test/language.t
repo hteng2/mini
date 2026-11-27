@@ -134,6 +134,13 @@
   9
   char ok
 
+  $ minic run cases/len.mini
+  0
+  4
+  2
+  5
+  5
+
   $ minic run cases/logic.mini
   true
   false

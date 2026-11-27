@@ -1,4 +1,4 @@
 # Regression: a tuple arity mismatch must produce a type diagnostic.
-let pair fn (p : (int, int)) : int (0);
+let pair = fn (p : (int, int)) : int (0);
 
 pair (1, 2, 3)

@@ -1,7 +1,7 @@
 # functions can be declared in two ways
 
 # lambda expressions
-let add_one fn (a : int) : int (a + 1);
+let add_one = fn (a : int) : int (a + 1);
 print "5 + 1 = ";
 print (itoa (add_one 5));
 print "\n";

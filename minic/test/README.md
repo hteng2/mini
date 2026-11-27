@@ -23,10 +23,8 @@ dune runtest --auto-promote
 | Path           | Description                                                     |
 | -------------- | --------------------------------------------------------------- |
 | `cases/`       | Programs that must compile and run, grouped by language feature |
-| `imports/`     | Import resolution, including nested imports                     |
-| `errors/`      | Parse, name, type, import and runtime failures                  |
+| `errors/`      | Parse, name, type and runtime failures                          |
 | `language.t`   | Runs every program in `cases/`                                  |
-| `imports.t`    | Runs the import tests                                           |
 | `errors.t`     | Checks compiler diagnostics and uncaught runtime errors         |
 | `cli.t`        | Checks the command-line usage text                              |
 | `bytecode.t`   | Checks the `build` output against the encoding in `docs/vm.md`  |
@@ -53,11 +51,10 @@ Covered regressions:
 - constant-condition `if` statements must not drop their side effect;
 - `!=` on `bool` must not lower to `=`;
 - polymorphic functions returning tuples/lists must substitute their type
-  variables (`list` and `seq` results included);
+  variables (`list` results included);
 - the documented `T[]` list type syntax must parse;
 - `fun` declarations must allow a tuple return type;
 - tuple arity mismatches must produce a diagnostic, not crash;
-- malformed imports must produce a diagnostic, not an assertion failure;
 - constant folding must not raise OCaml's `Division_by_zero`;
 - compile errors must exit non-zero.
 

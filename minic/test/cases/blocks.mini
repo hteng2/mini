@@ -1,19 +1,19 @@
 # Blocks, sequencing and scoping
 
-let x {
-    let y 1;
-    let z 2;
+let x = {
+    let y = 1;
+    let z = 2;
     y + z
 };
 println(itoa(x));
 
-let max3 fn (a : int, b : int, c : int) : int {
-    let ab if (a < b) b else a;
+let max3 = fn (a : int, b : int, c : int) : int {
+    let ab = if (a < b) b else a;
     if (ab < c) c else ab
 };
 println(itoa(max3(1, 2, 3)));
 
-let grade fn (n : int) : string
+let grade = fn (n : int) : string
     (if (n >= 90) "A"
      else if (n >= 80) "B"
      else "C");
@@ -21,13 +21,13 @@ println(grade 95);
 println(grade 85);
 println(grade 70);
 
-let chain { 10; 20; 30 };
+let chain = { 10; 20; 30 };
 println(itoa(chain));
 
-let a 1;
-let b { let a 2; a + 1 };
+let a = 1;
+let b = { let a = 2; a + 1 };
 println(itoa(a));
 println(itoa(b));
 
-let unit_value { let q 1; () };
+let unit_value = { let q = 1; () };
 unit_value

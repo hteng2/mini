@@ -8,6 +8,14 @@ Mini is a small functional language dedicated to clarity, correctness, and perfo
 
 The Mini compiler (minic) outputs a statically linked bytecode runnable via the Mini runtime (minir), but also serves as an interpreter.
 
+## Documentation
+
+- [Grammar](docs/grammar.md)
+- [Tokens](docs/tokens.md)
+- [Types](docs/types.md)
+- [Builtins](docs/builtins.md)
+- [VM](docs/vm.md)
+
 ## Building
 
 **minic**

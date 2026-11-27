@@ -1,7 +1,7 @@
 # Strings are lists of characters
 
-let s "hello";
-let c s[1];
+let s = "hello";
+let c = s[1];
 if (c = 'e') println("second is e") else println("wrong");
 
 println(s);
@@ -9,7 +9,7 @@ println("tab\there");
 println("escaped quote is not supported, but newline is");
 println("first line\nsecond line");
 
-let empty "";
+let empty = "";
 print(empty);
 
 ()

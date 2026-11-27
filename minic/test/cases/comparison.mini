@@ -1,6 +1,6 @@
 # Comparisons over int, char, bool and float
 
-let show fn (b : bool) : unit (if (b) println("true") else println("false"));
+let show = fn (b : bool) : unit (if (b) println("true") else println("false"));
 
 show (1 < 2);
 show (2 <= 2);

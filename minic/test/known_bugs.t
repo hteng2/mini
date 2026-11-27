@@ -22,13 +22,9 @@ variables in the call result.
   7
   7
 
-The results of `list` and `seq` must be usable.
+The results of `list` must be usable.
 
   $ minic run cases/known_list_result.mini
-  0
-  9
-
-  $ minic run cases/known_seq_result.mini
   0
   9
 
@@ -45,11 +41,6 @@ The documented `T[]` list type syntax must parse.
 A tuple arity mismatch must produce a diagnostic instead of crashing.
 
   $ minic run errors/known_tuple_arity.mini 2>&1 | grep -c '^error:' || true
-  1
-
-A malformed import must produce a diagnostic instead of an assertion failure.
-
-  $ minic run errors/known_bad_import.mini 2>&1 | grep -c '^error:' || true
   1
 
 Constant folding must not raise OCaml's Division_by_zero.

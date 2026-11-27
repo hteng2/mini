@@ -1,22 +1,22 @@
 # Closures capture the binding visible at creation time
 
-let make_adder fn (n : int) : (int -> int) {
+let make_adder = fn (n : int) : (int -> int) {
     fn (x : int) : int (x + n)
 };
-let add10 make_adder 10;
-let add20 make_adder 20;
+let add10 = make_adder 10;
+let add20 = make_adder 20;
 println(itoa(add10 5));
 println(itoa(add20 5));
 
 # rebinding a name does not affect closures created earlier
-let x "a";
-let getA fn () : string (x);
-let x "b";
-let getB fn () : string (x);
+let x = "a";
+let getA = fn () : string (x);
+let x = "b";
+let getB = fn () : string (x);
 println(getA());
 println(getB());
 
-let (f, g) (make_adder 1, make_adder 2);
+let (f, g) = (make_adder 1, make_adder 2);
 println(itoa(f 100));
 println(itoa(g 100));
 

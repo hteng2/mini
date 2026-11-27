@@ -1,6 +1,6 @@
 # Functions: lambdas, declarations, currying, higher-order and generics
 
-let add_one fn (a : int) : int (a + 1);
+let add_one = fn (a : int) : int (a + 1);
 println(itoa(add_one 41));
 
 fun mul_two (a : int) : int (a * 2);
@@ -10,11 +10,11 @@ println(itoa(mul_two 21));
 println(itoa(add_one 1 + 10));
 println(itoa(add_one (1 + 10)));
 
-let apply fn (f : int -> int, x : int) : int (f x);
+let apply = fn (f : int -> int, x : int) : int (f x);
 println(itoa(apply (add_one, 9)));
 
 fun add (a : int) (b : int) : int (a + b);
-let add5 add 5;
+let add5 = add 5;
 println(itoa(add5 10));
 println(itoa(add 3 4));
 
@@ -22,7 +22,7 @@ fun ident [a] (x : a) : a (x);
 println(itoa(ident 7));
 println(ident "generic");
 
-let ident2 fn [a] (x : a) : a (x);
+let ident2 = fn [a] (x : a) : a (x);
 println(itoa(ident2 8));
 
 fun constant () : int (42);

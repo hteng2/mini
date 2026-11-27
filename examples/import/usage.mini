@@ -1,3 +1,0 @@
-import "definition.mini";
-
-printTwice("hello! ")

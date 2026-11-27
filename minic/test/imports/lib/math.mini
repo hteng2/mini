@@ -1,4 +1,0 @@
-type number int;
-let double fn (x : number) : number (x * 2);
-let greeting "hello from lib";
-()

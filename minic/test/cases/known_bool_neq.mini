@@ -1,5 +1,5 @@
 # Regression: `!=` on bool must not lower to the equality opcode.
-let show fn (b : bool) : unit (if (b) println("true") else println("false"));
+let show = fn (b : bool) : unit (if (b) println("true") else println("false"));
 
 show (false != true);
 show (true != true);

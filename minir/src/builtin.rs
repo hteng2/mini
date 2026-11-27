@@ -1,22 +1,20 @@
-use std::{io, ops::Deref, panic, sync::Arc};
+use std::{io, ops::Deref, panic, rc::Rc};
 
 use crate::value::*;
 
 pub enum EntryValue {
     Call(Value),
     ListReentry(Value, Vec<Value>, Value, usize),
-    SeqReentry(Vec<Value>),
 }
 
 pub enum ExitValue {
     ListCallback(Value, Vec<Value>, Value, usize),
-    SeqCallback(Value, usize),
     Done(Value),
 }
 
 pub fn builtin_print(e: EntryValue) -> ExitValue {
     if let EntryValue::Call(Value::Ref(i)) = e
-        && let Value::List(s) = Arc::deref(&i)
+        && let Value::List(s) = Rc::deref(&i)
     {
         s.iter()
             .map(|v| match v {
@@ -30,7 +28,7 @@ pub fn builtin_print(e: EntryValue) -> ExitValue {
 
 pub fn builtin_println(e: EntryValue) -> ExitValue {
     if let EntryValue::Call(Value::Ref(i)) = e
-        && let Value::List(s) = Arc::deref(&i)
+        && let Value::List(s) = Rc::deref(&i)
     {
         s.iter()
             .map(|v| match v {
@@ -56,7 +54,7 @@ pub fn builtin_readline(_: EntryValue) -> ExitValue {
 
     let res = Value::List(line.bytes().map(|b| Value::Int(b as i64)).collect());
 
-    ExitValue::Done(Value::Ref(Arc::new(res)))
+    ExitValue::Done(Value::Ref(Rc::new(res)))
 }
 
 pub fn builtin_itoa(e: EntryValue) -> ExitValue {
@@ -66,7 +64,7 @@ pub fn builtin_itoa(e: EntryValue) -> ExitValue {
 
     let res = str_to_val(&i.to_string());
 
-    ExitValue::Done(Value::Ref(Arc::new(res)))
+    ExitValue::Done(Value::Ref(Rc::new(res)))
 }
 
 pub fn builtin_ftoa(e: EntryValue) -> ExitValue {
@@ -75,7 +73,7 @@ pub fn builtin_ftoa(e: EntryValue) -> ExitValue {
     };
 
     let res = str_to_val(&f.to_string());
-    ExitValue::Done(Value::Ref(Arc::new(res)))
+    ExitValue::Done(Value::Ref(Rc::new(res)))
 }
 
 pub fn builtin_ftoi(e: EntryValue) -> ExitValue {
@@ -87,16 +85,10 @@ pub fn builtin_ftoi(e: EntryValue) -> ExitValue {
 }
 
 pub fn builtin_atoi(e: EntryValue) -> ExitValue {
-    let i = if let EntryValue::Call(s) = e
-        && let Value::List(_) = s
-    {
-        let s = val_to_str(s);
-        str::parse::<i64>(&s).unwrap_or(0i64)
-    } else {
-        panic!()
-    };
+    let EntryValue::Call(s) = e else { panic!() };
 
-    ExitValue::Done(Value::Int(i))
+    let s = val_to_str(&s);
+    ExitValue::Done(Value::Int(str::parse::<i64>(&s).unwrap_or(0i64)))
 }
 
 pub fn builtin_itof(e: EntryValue) -> ExitValue {
@@ -113,11 +105,11 @@ pub fn builtin_rand(_: EntryValue) -> ExitValue {
 
 pub fn builtin_list(status: EntryValue) -> ExitValue {
     if let EntryValue::Call(Value::Ref(i)) = status {
-        if let Value::Tuple(vs) = Arc::deref(&i)
+        if let Value::Tuple(vs) = Rc::deref(&i)
             && let Value::Int(i) = vs[1]
         {
             if i == 0 {
-                ExitValue::Done(Value::Ref(Arc::new(Value::List(vec![]))))
+                ExitValue::Done(Value::Ref(Rc::new(Value::List(vec![]))))
             } else {
                 ExitValue::ListCallback(
                     Value::Int(0),
@@ -132,7 +124,7 @@ pub fn builtin_list(status: EntryValue) -> ExitValue {
     } else if let EntryValue::ListReentry(v, mut acc, f, len) = status {
         acc.push(v);
         if acc.len() == len {
-            ExitValue::Done(Value::Ref(Arc::new(Value::List(acc))))
+            ExitValue::Done(Value::Ref(Rc::new(Value::List(acc))))
         } else {
             ExitValue::ListCallback(Value::Int(acc.len() as i64), acc, f, len)
         }
@@ -141,17 +133,11 @@ pub fn builtin_list(status: EntryValue) -> ExitValue {
     }
 }
 
-pub fn builtin_seq(status: EntryValue) -> ExitValue {
-    if let EntryValue::Call(Value::Ref(i)) = status {
-        if let Value::Tuple(vs) = Arc::deref(&i)
-            && let Value::Int(i) = vs[1]
-        {
-            ExitValue::SeqCallback(vs[0].clone(), i as usize)
-        } else {
-            panic!()
-        }
-    } else if let EntryValue::SeqReentry(res) = status {
-        ExitValue::Done(Value::Ref(Arc::new(Value::List(res))))
+pub fn builtin_len(status: EntryValue) -> ExitValue {
+    if let EntryValue::Call(Value::Ref(r)) = status
+        && let Value::List(vs) = Rc::deref(&r)
+    {
+        ExitValue::Done(Value::Int(vs.len() as i64))
     } else {
         panic!()
     }
@@ -171,7 +157,53 @@ pub fn get_builtin(i: usize) -> fn(EntryValue) -> ExitValue {
         builtin_atoi,
         builtin_rand,
         builtin_list,
-        builtin_seq,
+        builtin_len,
     ];
     return builtins[i];
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{EntryValue, ExitValue, builtin_atoi, builtin_len};
+    use crate::value::Value;
+    use std::rc::Rc;
+
+    fn list(items: Vec<Value>) -> Value {
+        Value::Ref(Rc::new(Value::List(items)))
+    }
+
+    #[test]
+    fn len_returns_list_length() {
+        let arg = list(vec![Value::Int(1), Value::Int(2), Value::Int(3)]);
+        match builtin_len(EntryValue::Call(arg)) {
+            ExitValue::Done(Value::Int(3)) => (),
+            _ => panic!("len should return the list length"),
+        }
+    }
+
+    #[test]
+    fn len_of_empty_list_is_zero() {
+        match builtin_len(EntryValue::Call(list(vec![]))) {
+            ExitValue::Done(Value::Int(0)) => (),
+            _ => panic!("len of an empty list should be zero"),
+        }
+    }
+
+    #[test]
+    fn atoi_parses_ref_list() {
+        let arg = list(vec![Value::Int(b'4' as i64), Value::Int(b'2' as i64)]);
+        match builtin_atoi(EntryValue::Call(arg)) {
+            ExitValue::Done(Value::Int(42)) => (),
+            _ => panic!("atoi should parse a character list"),
+        }
+    }
+
+    #[test]
+    fn atoi_returns_zero_for_invalid_input() {
+        let arg = list(vec![Value::Int(b'x' as i64)]);
+        match builtin_atoi(EntryValue::Call(arg)) {
+            ExitValue::Done(Value::Int(0)) => (),
+            _ => panic!("atoi should return 0 for invalid input"),
+        }
+    }
 }

@@ -1,10 +1,10 @@
 # finds the "iters"th fibbonacci number
-let iters 20;
+let iters = 20;
 
 fun fib (iter : int, acc : (int, int)) : int {
-    let (a, b) acc;
+    let (a, b) = acc;
     if (iter < iters) {
-        let (a, b) (b, a+b);
+        let (a, b) = (b, a+b);
         fib (iter+1, (a, b))
     } else {
         a
