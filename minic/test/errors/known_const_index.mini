@@ -1,0 +1,5 @@
+# Regression: propagating an out-of-bounds index must still fail at runtime
+# instead of crashing the optimizer.
+let i = 5;
+[1, 2][i];
+()

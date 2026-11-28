@@ -49,6 +49,10 @@ fixtures for that file only and are not picked up by `language.t` or
 Covered regressions:
 
 - constant-condition `if` statements must not drop their side effect;
+- calls with side-effecting functions or arguments must not be dropped as pure;
+- calls in non-tail blocks must not become tail calls;
+- constant propagation respects scoping, substitutes only pure bindings, and
+  still reports propagated `% 0` / out-of-bounds index errors at runtime;
 - `!=` on `bool` must not lower to `=`;
 - polymorphic functions returning tuples/lists must substitute their type
   variables (`list` results included);

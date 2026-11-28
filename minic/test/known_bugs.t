@@ -9,6 +9,69 @@ A constant-condition if statement must still run the selected branch.
   $ minic run cases/known_constant_if.mini
   ran
 
+The optimizer must not drop calls whose function expression, body, or
+argument has a side effect.
+
+  $ minic run cases/known_function_purity.mini
+  A
+  B
+  C
+  D arg
+  E
+  end
+
+A pure call in a non-tail position must be eliminated.
+
+  $ printf '(fn () : int 42) ();\n()\n' > pure_call.mini
+  $ printf '()\n' > unit.mini
+  $ minic build pure_call.mini pure_call.mbc
+  $ minic build unit.mini unit.mbc
+  $ cmp pure_call.mbc unit.mbc && echo identical
+  identical
+
+A call inside a nested block that is not in tail position must not become a
+tail call.
+
+  $ minic run cases/known_block_tail_call.mini
+  g
+  after
+  after2
+  42
+
+Constant propagation must respect scoping and only substitute pure bindings.
+
+  $ minic run cases/known_const_prop.mini
+  42
+  20
+  10
+  5
+  1
+  f
+  1
+  after
+  3
+
+Once a pure constant is propagated, its use folds away entirely.
+
+  $ printf 'let x = 42;\nx + 1;\n()\n' > const_use.mini
+  $ printf 'let x = 42;\n()\n' > const_ref.mini
+  $ minic build const_use.mini const_use.mbc
+  $ minic build const_ref.mini const_ref.mbc
+  $ cmp const_use.mbc const_ref.mbc && echo identical
+  identical
+
+A propagated divisor of zero must still fail at runtime.
+
+  $ minic run errors/known_const_mod_zero.mini
+  Fatal error: exception Dune__exe__Eval.Div
+  [2]
+
+A propagated out-of-bounds index must still fail at runtime.
+
+  $ minic run errors/known_const_index.mini
+  Fatal error: exception Dune__exe__Eval.Range
+  [2]
+
 `!=` on bool must not lower to `=`.
 
   $ minic run cases/known_bool_neq.mini

@@ -1,0 +1,22 @@
+# Regression: the optimizer's purity analysis must not drop calls whose
+# function expression, function body, or argument has a side effect.
+
+# A: directly-invoked lambda whose body has a side effect
+(fn (x : int) : int { println("A"); x }) 1;
+
+# B: a pure condition selects a lambda whose body has a side effect
+(if (true)
+  (fn (x : int) : int { println("B"); x })
+ else (fn (x : int) : int x)) 1;
+
+# C: a pure wrapper returns a closure whose body has a side effect
+(fn (u : int) : (int -> int) (fn (x : int) : int { println("C"); x })) 0 1;
+
+# D: a pure lambda called with an argument that has a side effect
+(fn (x : int) : int 42) { println("D arg"); 1 };
+
+# E: a closure with a side effect retrieved from a list
+([fn (x : int) : int { println("E"); x }])[0] 1;
+
+println("end");
+()

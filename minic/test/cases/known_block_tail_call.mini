@@ -1,0 +1,21 @@
+# Regression: a call in a nested block that is not in tail position must not
+# be lowered to a tail call, which would skip the rest of the function.
+
+fun g () : unit { println("g") };
+
+fun f () : unit {
+    { g() };
+    println("after")
+};
+
+fun h (x : int) : int (x + 1);
+
+fun f2 () : int {
+    { h(1) };
+    println("after2");
+    42
+};
+
+f();
+println(itoa(f2()));
+()

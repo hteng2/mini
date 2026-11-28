@@ -1,0 +1,28 @@
+# Regression: constant propagation.
+
+# A pure literal binding is substituted at its use.
+let x = 42;
+println(itoa(x));
+
+# A block-local binding shadows an outer constant only inside the block.
+let y = 10;
+{
+    let y = 20;
+    println(itoa(y))
+};
+println(itoa(y));
+
+# A binding introduced inside an if branch does not leak out.
+let z = 1;
+if (true) { let z = 5; println(itoa(z)) } else ();
+println(itoa(z));
+
+# A binding whose right-hand side has a side effect is not propagated.
+let f = fn (n : int) : int { println("f"); n };
+println(itoa(f 1));
+println("after");
+
+# An outer constant stays visible inside a nested block.
+let w = 3;
+{ println(itoa(w)) };
+()

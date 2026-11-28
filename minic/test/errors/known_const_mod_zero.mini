@@ -1,0 +1,5 @@
+# Regression: propagating a divisor of zero must still fail at runtime
+# instead of crashing the optimizer.
+let d = 0;
+1 % d;
+()
