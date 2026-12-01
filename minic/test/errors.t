@@ -14,7 +14,7 @@ to keep the expected output portable.
   error: type_call.mini 2:1-2:5 - type call of non-function, got int
 
   $ minic run errors/type_pattern.mini 2>&1 | sed 's|error: .*/|error: |'
-  error: type_pattern.mini 1:1-1:15 - type could not match pattern to type
+  error: type_pattern.mini 1:14-1:15 - type could not match pattern to type
 
   $ minic run errors/type_cond.mini 2>&1 | sed 's|error: .*/|error: |'
   error: type_cond.mini 1:5-1:6 - type expected boolean, got int

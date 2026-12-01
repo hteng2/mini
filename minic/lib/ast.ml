@@ -53,20 +53,32 @@ type e =
   | FnVal of typevars * param * parsed_type * expr
   | FnCall of expr * expr
   (* decs *)
-  | Let of pattern * expr
-  | Fun of string * string list * param * parsed_type * expr
   | If of expr * expr * expr
   | Block of stmt Queue.t * expr
 
 and expr = e Loc.spanned
-and stmt = Typedef of typedef | Expr of expr
+
+and stmt =
+  | Typedef of typedef
+  | Let of pattern * expr
+  | Fun of string * string list * param * parsed_type * expr
+  | Expr of expr
 
 let rec print p lvl =
   Queue.iter
     (fun stmt ->
       match stmt with
       | Expr expr -> print_expr expr lvl
-      | Typedef td -> print_typedef td lvl)
+      | Typedef td -> print_typedef td lvl
+      | Let (p, e) ->
+          print_string (String.make (2 * lvl) ' ');
+          Printf.printf "let : name = %s\n" (ptrn2s p);
+          print_expr e (lvl + 1)
+      | Fun (n, tvs, p, t, body) ->
+          print_string (String.make (2 * lvl) ' ');
+          Printf.printf "fun %s [%s] (%s) -> %s\n" n (String.concat " " tvs)
+            (param2s p) (pt2s t);
+          print_expr body (lvl + 1))
     p
 
 and print_expr (expr : expr) lvl : unit =
@@ -164,13 +176,6 @@ and print_expr (expr : expr) lvl : unit =
       Printf.printf "fncall\n";
       print_expr e1 (lvl + 1);
       print_expr e2 (lvl + 1)
-  | Let (p, e) ->
-      Printf.printf "let : name = %s\n" (ptrn2s p);
-      print_expr e (lvl + 1)
-  | Fun (n, tvs, p, t, body) ->
-      Printf.printf "fun %s [%s] (%s) -> %s\n" n (String.concat " " tvs)
-        (param2s p) (pt2s t);
-      print_expr body (lvl + 1)
   | If (e, ds, ds2) ->
       Printf.printf "if then else\n";
       print_expr e (lvl + 1);

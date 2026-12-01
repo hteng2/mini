@@ -10,16 +10,39 @@ let a2q a =
   Array.iter (fun x -> Queue.add x q) a;
   q
 
-let rec gen_exprs (ds : Ir2.expr Array.t) k =
+let rec gen_stmts (ss : Ir2.stmt Array.t) k =
   let q = Queue.create () in
   let rec h i k =
-    if i < Array.length ds then
-      gen_expr ds.(i) (fun d' ->
-          Queue.transfer d' q;
+    if i < Array.length ss then
+      gen_stmt ss.(i) (fun s' ->
+          Queue.transfer s' q;
           h (i + 1) k)
     else () |> k
   in
   h 0 (fun () -> q |> k)
+
+and gen_stmt (stmt : Ir2.stmt) (k : Ir3.ir3 Queue.t -> 'a) =
+  let q = Queue.create () in
+  let finish () = q |> k in
+  match stmt with
+  | Ir2.Let (ptrn, expr) ->
+      gen_expr expr (fun expr' ->
+          Queue.transfer expr' q;
+          gen_let ptrn q;
+          finish ())
+  | Ir2.Expr expr ->
+      gen_expr expr (fun expr' ->
+          Queue.transfer expr' q;
+          Queue.add Ir3.Pop q;
+          finish ())
+
+and gen_seq (head, tail) k =
+  gen_stmts head (fun head' ->
+      gen_expr tail (fun tail' ->
+          let q = Queue.create () in
+          Queue.transfer head' q;
+          Queue.transfer tail' q;
+          q |> k))
 
 and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
   let q = Queue.create () in
@@ -123,12 +146,6 @@ and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
     | Ir2.FnTailCall (fn, arg) ->
         helper fn (fun () ->
             helper arg (fun () -> Queue.add Ir3.FnTailCall q |> k))
-    | Ir2.Let (ptrn, expr) ->
-        gen_expr expr (fun expr' ->
-            Queue.transfer expr' q;
-            gen_let ptrn q;
-            Queue.add Ir3.Void q;
-            () |> k)
     | Ir2.If (expr, body1, body2) ->
         gen_expr expr (fun expr' ->
             gen_expr body1 (fun body1' ->
@@ -140,7 +157,8 @@ and gen_expr expr (k : Ir3.ir3 Queue.t -> 'a) =
                     Queue.add (Ir3.Jmp (Queue.length body2' + 1)) q;
                     Queue.transfer body2' q;
                     () |> k)))
-    | Ir2.Block es -> gen_exprs es (fun es' -> Queue.transfer es' q |> k)
+    | Ir2.Block (head, tail) ->
+        gen_seq (head, tail) (fun es' -> Queue.transfer es' q |> k)
     | Ir2.Do expr ->
         gen_expr expr (fun expr' ->
             Queue.transfer expr' q;
@@ -157,8 +175,8 @@ and gen_let p q =
       Queue.add Ir3.Destruct q;
       List.iter (fun p -> gen_let p q) ps
 
-let run (ds, sc) =
-  gen_exprs ds (fun ds' ->
+let run ((head, tail), sc) =
+  gen_seq (head, tail) (fun ds' ->
       Queue.add Ir3.JmpBck ds';
       Array.init (Queue.length ds') (fun _ -> Queue.take ds'))
   |> fun ds' -> (ds', sc)

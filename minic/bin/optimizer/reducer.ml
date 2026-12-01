@@ -397,14 +397,6 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
         if ctx.fntail then (false, { ir with v = Ir2.FnTailCall (fn', arg') })
         else (pure1 && pure2, { ir with v = Ir2.FnCall (fn', arg') })
     | Ir2.FnTailCall (e1, es) -> assert false
-    | Ir2.Let (s, e) ->
-        let ctx' = { ctx with exprtail = true; fntail = false } in
-        let pure, e' = reduce e ctx' in
-        (match (s, pure, value_of_expr e') with
-        | Ir2.PtrnLeaf name, true, Some value ->
-            Hashtbl.replace (List.hd ctx.consts) name value
-        | _ -> ());
-        (false, { ir with v = Ir2.Let (s, e') })
     | Ir2.If (e1, e2, e3) ->
         let cond_ctx = { ctx with exprtail = true; fntail = false } in
         let pure1, e1' = reduce e1 cond_ctx in
@@ -424,11 +416,11 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
                 { (if b then e2' else e3') with span = ir.span } )
           | _ -> (false, { ir with v = Ir2.If (e1', e2', e3') })
         else (false, { ir with v = Ir2.If (e1', e2', e3') })
-    | Ir2.Block es ->
-        let es' = reduce_es es (Hashtbl.create 0 :: ctx.consts) ctx.fntail in
-        let pure = Array.for_all fst es' in
-        let es'' = Array.map snd es' in
-        (pure, { ir with v = Ir2.Block es'' })
+    | Ir2.Block (head, tail) ->
+        let pure, (head', tail') =
+          reduce_seq (head, tail) (Hashtbl.create 0 :: ctx.consts) ctx.fntail
+        in
+        (pure, { ir with v = Ir2.Block (head', tail') })
     | Ir2.Do e ->
         let pure, e' = reduce e ctx in
         (pure, { ir with v = Ir2.Do e' })
@@ -438,18 +430,36 @@ let rec reduce (ir : Ir2.expr) ctx : bool * Ir2.expr =
   | false, true -> (pure, { ir' with v = Ir2.Noop })
   | _, _ -> (pure, ir')
 
-and reduce_es es consts tail =
-  es |> Array.to_seq
-  |> Seq.mapi (fun i e ->
-      let ctx' =
-        {
-          exprtail = i = Array.length es - 1;
-          fntail = tail && i = Array.length es - 1;
-          consts;
-        }
-      in
-      reduce e ctx')
-  |> Seq.filter (fun (pure, (ir : Ir2.expr)) -> ir.v != Ir2.Noop)
-  |> Array.of_seq
+and reduce_stmt (stmt : Ir2.stmt) ctx : bool * Ir2.stmt option =
+  match stmt with
+  | Ir2.Let (s, e) ->
+      let ctx' = { ctx with exprtail = true; fntail = false } in
+      let pure, e' = reduce e ctx' in
+      (match (s, pure, value_of_expr e') with
+      | Ir2.PtrnLeaf name, true, Some value ->
+          Hashtbl.replace (List.hd ctx.consts) name value
+      | _ -> ());
+      (false, Some (Ir2.Let (s, e')))
+  | Ir2.Expr e ->
+      let ctx' = { ctx with exprtail = false; fntail = false } in
+      let pure, e' = reduce e ctx' in
+      if pure then (true, None) else (false, Some (Ir2.Expr e'))
 
-let run es = reduce_es es [ Hashtbl.create 0 ] false |> Array.map snd
+and reduce_stmts (ss : Ir2.stmt Array.t) consts : bool * Ir2.stmt Array.t =
+  let results =
+    Array.to_list ss
+    |> List.map (fun stmt ->
+        reduce_stmt stmt { exprtail = false; fntail = false; consts })
+  in
+  let pure = List.for_all fst results in
+  let ss' = List.filter_map snd results |> Array.of_list in
+  (pure, ss')
+
+and reduce_seq (head, tail) consts fntail =
+  let head_pure, head' = reduce_stmts head consts in
+  let tail_pure, tail' = reduce tail { exprtail = true; fntail; consts } in
+  (head_pure && tail_pure, (head', tail'))
+
+let run (head, tail) =
+  let _, (head', tail') = reduce_seq (head, tail) [ Hashtbl.create 0 ] false in
+  (head', tail')

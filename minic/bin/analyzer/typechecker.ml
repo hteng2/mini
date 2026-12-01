@@ -397,10 +397,6 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
                        (Types.t_to_str fnt);
                    span;
                  }))
-    | Ir1.Let (ptrn, expr) ->
-        let e', t = check_expr expr typedefs symbols false in
-        let ptrn' = match_ptrn_type ptrn span t symbols in
-        ({ v = Ir2.Let (ptrn', e'); span }, Types.Unit)
     | Ir1.If (expr, body, body2) ->
         let e', t = check_expr expr typedefs symbols false in
         force_type t Types.Bool
@@ -420,8 +416,8 @@ let rec check_expr ({ v; span } : Ir1.expr) typedefs symbols chainhead =
         ({ v = Ir2.If (e', b1, b2); span }, t1)
     | Ir1.Block (head, tail) ->
         let scope' = Hashtbl.copy symbols in
-        let exprs, t = check_exprs (head, tail) typedefs scope' in
-        ({ v = Ir2.Block exprs; span }, t)
+        let (head', tail'), t = check_exprs (head, tail) typedefs scope' in
+        ({ v = Ir2.Block (head', tail'); span }, t)
   in
   if chainhead then ({ v = Ir2.Do ir'; span = ir'.span }, t) else (ir', t)
 
@@ -475,15 +471,19 @@ and check_exprs (head, tail) (typedefs : (int, int list * Types.t) Hashtbl.t)
            | Ir1.Typedef (i, tvs, rt) ->
                check_typedef i tvs rt typedefs;
                None :: acc
+           | Ir1.Let (ptrn, expr) ->
+               let e', t = check_expr expr typedefs symbols false in
+               let ptrn' = match_ptrn_type ptrn expr.span t symbols in
+               Some (Ir2.Let (ptrn', e')) :: acc
            | Ir1.Expr expr ->
-               let expr', _ = check_expr expr typedefs symbols true in
-               Some expr' :: acc)
+               let expr', _ = check_expr expr typedefs symbols false in
+               Some (Ir2.Expr expr') :: acc)
          []
     |> List.filter_map (fun x -> x)
+    |> List.rev |> Array.of_list
   in
   let tail', t = check_expr tail typedefs symbols false in
-  let exprs = List.rev (tail' :: head') in
-  (exprs |> Array.of_list, t)
+  ((head', tail'), t)
 
 let run ((head, tail), sc) =
   let typedefs = Hashtbl.create 0 in
@@ -494,5 +494,5 @@ let run ((head, tail), sc) =
   List.iteri
     (fun i (bfn : Builtins.builtinFn) -> Hashtbl.add symbols i bfn.fnType)
     Builtins.fns;
-  let es', t = check_exprs (head, tail) typedefs symbols in
-  (es', sc)
+  let (head', tail'), _ = check_exprs (head, tail) typedefs symbols in
+  ((head', tail'), sc)

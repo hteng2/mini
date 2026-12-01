@@ -213,37 +213,6 @@ let rec resolve_expr ({ v; span } : Ast.expr) (ctx : resolve_ctx) : Ir1.expr =
       let fn' = resolve_expr fn ctx in
       let arg' = resolve_expr arg ctx in
       { v = Ir1.FnCall (fn', arg'); span }
-  | Ast.Let (ptrn, expr) ->
-      let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
-      let ptrn' = resolve_pattern ptrn ctx.currsymbols ctx.nextsymid in
-      { v = Ir1.Let (ptrn', expr'); span }
-  | Ast.Fun (name, tvs, p, t, body) ->
-      let id = !(ctx.nextsymid) in
-      Hashtbl.add ctx.currsymbols name id;
-      incr ctx.nextsymid;
-
-      let ctx' = mk_inner_ctx ctx in
-      let tvs' = resolve_typevars tvs ctx' in
-      let self = !(ctx.nextsymid) in
-      Hashtbl.add ctx'.currsymbols name self;
-      incr ctx.nextsymid;
-      let p' = resolve_param p ctx' in
-      let t' = resolve_type t ctx' in
-      let body' = resolve_expr body ctx' in
-      let captures'' =
-        Hashtbl.fold
-          (fun name n acc ->
-            (match Hashtbl.find_opt ctx.currsymbols name with
-            | None -> Hashtbl.add ctx.captures name n
-            | Some _ -> ());
-            n :: acc)
-          ctx'.captures []
-      in
-
-      let (fnval : Ir1.expr) =
-        { v = Ir1.FnVal (tvs', p', captures'', t', self, 0, body'); span }
-      in
-      { v = Ir1.Let (Ir1.PtrnLeaf id, fnval); span }
   | Ast.If (expr, body, body2) ->
       let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
       let ctx' = mk_inner_ctx ctx in
@@ -281,6 +250,40 @@ and resolve_seq head tail ctx =
         match stmt with
         | Ast.Typedef (name, tvs, t) ->
             Ir1.Typedef (resolve_typedef name tvs t ctx)
+        | Ast.Let (ptrn, expr) ->
+            let ({ v = e' } as expr' : Ir1.expr) = resolve_expr expr ctx in
+            let ptrn' = resolve_pattern ptrn ctx.currsymbols ctx.nextsymid in
+            Ir1.Let (ptrn', expr')
+        | Ast.Fun (name, tvs, p, t, body) ->
+            let id = !(ctx.nextsymid) in
+            Hashtbl.add ctx.currsymbols name id;
+            incr ctx.nextsymid;
+
+            let ctx' = mk_inner_ctx ctx in
+            let tvs' = resolve_typevars tvs ctx' in
+            let self = !(ctx.nextsymid) in
+            Hashtbl.add ctx'.currsymbols name self;
+            incr ctx.nextsymid;
+            let p' = resolve_param p ctx' in
+            let t' = resolve_type t ctx' in
+            let body' = resolve_expr body ctx' in
+            let captures'' =
+              Hashtbl.fold
+                (fun name n acc ->
+                  (match Hashtbl.find_opt ctx.currsymbols name with
+                  | None -> Hashtbl.add ctx.captures name n
+                  | Some _ -> ());
+                  n :: acc)
+                ctx'.captures []
+            in
+
+            let (fnval : Ir1.expr) =
+              {
+                v = Ir1.FnVal (tvs', p', captures'', t', self, 0, body');
+                span = body.span;
+              }
+            in
+            Ir1.Let (Ir1.PtrnLeaf id, fnval)
         | Ast.Expr expr -> Ir1.Expr (resolve_expr expr ctx))
     |> Array.of_seq
   in
@@ -430,10 +433,6 @@ let rec simplify_expr ({ v; span } as expr : Ir1.expr) symmapping id : Ir1.expr
       let fn' = simplify_expr fn symmapping id in
       let arg' = simplify_expr arg symmapping id in
       { v = Ir1.FnCall (fn', arg'); span }
-  | Ir1.Let (ptrn, expr) ->
-      let ({ v = e' } as expr' : Ir1.expr) = simplify_expr expr symmapping id in
-      let ptrn' = simplify_pattern ptrn symmapping id in
-      { v = Ir1.Let (ptrn', expr'); span }
   | Ir1.If (expr, body, body2) ->
       let ({ v = e' } as expr' : Ir1.expr) = simplify_expr expr symmapping id in
       let ({ v = e1' } as body' : Ir1.expr) =
@@ -453,6 +452,12 @@ and simplify_seq head tail mapping id =
       (fun stmt ->
         match stmt with
         | Ir1.Typedef td -> stmt
+        | Ir1.Let (ptrn, expr) ->
+            let ({ v = e' } as expr' : Ir1.expr) =
+              simplify_expr expr mapping id
+            in
+            let ptrn' = simplify_pattern ptrn mapping id in
+            Ir1.Let (ptrn', expr')
         | Ir1.Expr expr -> Ir1.Expr (simplify_expr expr mapping id))
       head
   in

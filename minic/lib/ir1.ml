@@ -53,21 +53,24 @@ type e =
   | FnVal of typevars * param * int list * resolved_type * int * int * expr
   | FnCall of expr * expr
   (* decs *)
-  | Let of pattern * expr
   | If of expr * expr * expr
   (* closure captures, body *)
   | Block of stmt Array.t * expr
 
 and expr = e Loc.spanned
-and stmt = Typedef of typedef | Expr of expr
+and stmt = Typedef of typedef | Let of pattern * expr | Expr of expr
 
-type program = expr Array.t * int
+type program = (stmt Array.t * expr) * int
 
 let rec print (head, tail) lvl =
   Array.iter
     (fun stmt ->
       match stmt with
       | Typedef td -> print_typedef td lvl
+      | Let (p, e) ->
+          print_string (String.make (2 * lvl) ' ');
+          Printf.printf "let %s\n" (ptrn2s1 p);
+          print_expr e (lvl + 1)
       | Expr expr -> print_expr expr lvl)
     head;
   print_expr tail lvl
@@ -167,9 +170,6 @@ and print_expr (expr : expr) lvl : unit =
       Printf.printf "fncall\n";
       print_expr fn (lvl + 1);
       print_expr arg (lvl + 1)
-  | Let (p, e) ->
-      Printf.printf "let %s\n" (ptrn2s1 p);
-      print_expr e (lvl + 1)
   | If (e, e1, e2) ->
       Printf.printf "if\n";
       print_expr e (lvl + 1);

@@ -59,20 +59,29 @@ type e =
   | FnCall of expr * expr
   | FnTailCall of expr * expr
   (* decs *)
-  | Let of pattern * expr
   | If of expr * expr * expr
   (* closure captures, body *)
-  | Block of expr Array.t
+  | Block of stmt Array.t * expr
   (* etc *)
   | Do of expr
   | Noop
 
 and expr = e Loc.spanned
+and stmt = Let of pattern * expr | Expr of expr
 
-type program = expr Array.t * int
+type program = (stmt Array.t * expr) * int
 
-let rec print (ds : expr Array.t) lvl =
-  Array.iter (fun expr -> print_expr expr lvl) ds
+let rec print ((head, tail) : stmt Array.t * expr) lvl =
+  Array.iter
+    (fun stmt ->
+      match stmt with
+      | Let (p, e) ->
+          print_string (String.make (2 * lvl) ' ');
+          Printf.printf "let %s\n" (ptrn2s p);
+          print_expr e (lvl + 1)
+      | Expr expr -> print_expr expr lvl)
+    head;
+  print_expr tail lvl
 
 and print_expr (expr : expr) lvl : unit =
   print_string (String.make (2 * lvl) ' ');
@@ -222,17 +231,14 @@ and print_expr (expr : expr) lvl : unit =
       Printf.printf "fntailcall\n";
       print_expr fn (lvl + 1);
       print_expr arg (lvl + 1)
-  | Let (p, e) ->
-      Printf.printf "let %s\n" (ptrn2s p);
-      print_expr e (lvl + 1)
   | If (e, e1, e2) ->
       Printf.printf "if\n";
       print_expr e (lvl + 1);
       print_expr e1 (lvl + 1);
       print_expr e2 (lvl + 1)
-  | Block ds ->
+  | Block (head, tail) ->
       Printf.printf "block\n";
-      Array.iter (fun e -> print_expr e (lvl + 1)) ds
+      print (head, tail) (lvl + 1)
   | Do e ->
       Printf.printf "do\n";
       print_expr e (lvl + 1)

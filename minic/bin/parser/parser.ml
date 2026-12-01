@@ -359,54 +359,6 @@ and parse_expr =
                 }
             in
             return (Some expr')
-        | Token.Let -> (
-            let* () = skip in
-            let _, start_loc, _ = span in
-            let* ptrn = parse_pattern in
-            match ptrn with
-            | None -> raise (Errors.Expected { v = "pattern"; span })
-            | Some ptrn ->
-                let* _ = expect_x Token.Eq "=" in
-                let* expr = expect_expr 0 "expression" in
-                let sn, _, end_loc = expr.span in
-                let* expr =
-                  advance min_bp
-                    {
-                      v = Ast.Let (ptrn, expr);
-                      span = (sn, start_loc, end_loc);
-                    }
-                in
-                return (Some expr))
-        | Token.Fun ->
-            let* () = skip in
-            let* name = expect_name "name" in
-            let* typevars = parse_typevars in
-            let* params = parse_params in
-            let* _ = expect_x Token.Colon ":" in
-            let* rett = expect_type "result type spec" in
-            let* body = expect_expr 0 "body" in
-            let sn, start_loc, _ = span in
-            let _, _, end_loc = body.span in
-            let span = (sn, start_loc, end_loc) in
-            let expr =
-              let p, ps' =
-                match params with
-                | [] -> (({ v = Ast.PrmUnit; span } : Ast.param), [])
-                | p :: ps' -> (p, ps')
-              in
-              let rec helper ps =
-                match ps with
-                | [] -> (body, rett)
-                | p :: ps' ->
-                    let e, t = helper ps' in
-                    ( { v = Ast.FnVal ([], p, t, e); span },
-                      { v = Ast.PtFn (param2pt p, t); span } )
-              in
-              let e, t = helper ps' in
-              ({ v = Ast.Fun (name, typevars, p, t, e); span } : Ast.expr)
-            in
-            let* expr' = advance min_bp expr in
-            return (Some expr')
         | Token.If ->
             let* () = skip in
             let _, start_loc, _ = span in
@@ -493,6 +445,18 @@ and parse_expr_seq span =
         let* _ = expect_x Token.Semicolon ";" in
         Queue.add (Ast.Typedef td) head;
         helper span
+    | Stream.Head ({ v = Token.Let; span }, _) ->
+        let* () = skip in
+        let* stmt = parse_let_stmt span in
+        let* _ = expect_x Token.Semicolon ";" in
+        Queue.add stmt head;
+        helper span
+    | Stream.Head ({ v = Token.Fun; span }, _) ->
+        let* () = skip in
+        let* stmt = parse_fun_stmt span in
+        let* _ = expect_x Token.Semicolon ";" in
+        Queue.add stmt head;
+        helper span
     | _ -> (
         let* expr = parse_expr 0 in
         match expr with
@@ -514,6 +478,41 @@ and parse_expr_seq span =
   in
   let* tail = helper span in
   return (head, tail)
+
+and parse_let_stmt span =
+  let* ptrn = parse_pattern in
+  match ptrn with
+  | None -> raise (Errors.Expected { v = "pattern"; span })
+  | Some ptrn ->
+      let* _ = expect_x Token.Eq "=" in
+      let* expr = expect_expr 0 "expression" in
+      return (Ast.Let (ptrn, expr))
+
+and parse_fun_stmt span =
+  let* name = expect_name "name" in
+  let* typevars = parse_typevars in
+  let* params = parse_params in
+  let* _ = expect_x Token.Colon ":" in
+  let* rett = expect_type "result type spec" in
+  let* body = expect_expr 0 "body" in
+  let sn, start_loc, _ = span in
+  let _, _, end_loc = body.span in
+  let fspan = (sn, start_loc, end_loc) in
+  let p, ps' =
+    match params with
+    | [] -> (({ v = Ast.PrmUnit; span = fspan } : Ast.param), [])
+    | p :: ps' -> (p, ps')
+  in
+  let rec helper ps =
+    match ps with
+    | [] -> (body, rett)
+    | p :: ps' ->
+        let e, t = helper ps' in
+        ( { v = Ast.FnVal ([], p, t, e); span = fspan },
+          { v = Ast.PtFn (param2pt p, t); span = fspan } )
+  in
+  let e, t = helper ps' in
+  return (Ast.Fun (name, typevars, p, t, e))
 
 let parse ts sn =
   try
